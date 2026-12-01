@@ -1711,7 +1711,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261124-final39'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261201-final40'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -2889,7 +2889,7 @@ function renderFichar(){
           h('div',{class:'field'},
             h('label',{},'IMPORTE'),
             h('div',{class:'imp-wrap'},
-              importeField(d.importe,v=>{fEntry.dietasExtra[i].importe=v;histPush('dietasExtra',()=>fEntry.dietasExtra||[],'f1');rerender()}),
+              importeField(d.importe,v=>{fEntry.dietasExtra[i].importe=v;histPush('dietasExtra',()=>fEntry.dietasExtra||[],'f1');rerender()},1000),
               h('button',{class:'btn btn-r btn-sm',on:{click:()=>{fEntry.dietasExtra.splice(i,1);histPush('dietasExtra',()=>fEntry.dietasExtra||[],'f1');rerender()}}},'✕')
             )
           )
@@ -13275,9 +13275,12 @@ function fieldArea(label,val,cb,opts={}){
   );
 }
 
-function importeField(value, onChange){
+function importeField(value, onChange, maxEuros){
   const val = Math.round((Number(value)||0)*100)/100;
-  const isManual = val>0 && (!isStdAmount(val) || (val % 1 !== 0));
+  /* maxEuros (solo Dietas extra): el desplegable llega hasta ese tope (1-100 de 1 en 1, y de 5 en 5 hasta el tope). */
+  const extraOpts = [];
+  if(maxEuros>100){ for(let k=105;k<=maxEuros;k+=5) extraOpts.push(k); }
+  const isManual = val>0 && ((!isStdAmount(val) && !extraOpts.includes(val)) || (val % 1 !== 0));
   // Round to nearest 0.50 for display
   const baseVal = isManual ? val : val;
 
@@ -13293,6 +13296,7 @@ function importeField(value, onChange){
       ...Array.from({length:100},(_,i)=>i+1).map(i=>
         h('option',{value:i,selected:val===i?true:false},i+' €')
       ),
+      ...extraOpts.map(i=>h('option',{value:i,selected:val===i?true:false},i+' €')),
       h('option',{value:'manual',selected:isManual?true:false},'Exacto...')
     ),
     // +0.50 button
