@@ -1156,6 +1156,39 @@ function repararPreciosHoras(e){
   }catch(ex){}
   return cambio;
 }
+// Coherencia horas×precio: el importe de horas extra/nocturnas/festivas SIEMPRE es horas × precio.
+// Si el importe guardado no coincide (p.ej. quedó en 0 tras cambiar el descanso), se iguala.
+function coherenciaImportes(e){
+  let c=false;
+  try{
+    if(!e||e._draft) return false;
+    _PREC_TIPOS.forEach(([t,hk,ik])=>{
+      const h=+e[hk]||0, p=+e['precioHora'+t]||0;
+      if(h>0&&p>0){ const v=Math.round(h*p*100)/100; if(Math.abs((+e[ik]||0)-v)>0.005){ e[ik]=v; c=true; } }
+    });
+  }catch(x){}
+  return c;
+}
+// Al abrir la app: guarda en la base de datos los días con importe distinto de horas × precio y avisa.
+async function migrarImportesCoherentes(){
+  try{
+    const ahora=new Date().toISOString(); const lista=[];
+    for(const e of (S.entries||[])){
+      if(!e||!e.fecha||e._draft) continue;
+      const antes=importeTotalDia(e);
+      if(coherenciaImportes(e)){
+        e._savedAt=ahora; await dbPut(ST.entries,{...e});
+        lista.push(e.fecha.split('-').reverse().join('/')+': +'+(Math.round((importeTotalDia(e)-antes)*100)/100).toFixed(2).replace('.',',')+' €');
+      }
+    }
+    if(lista.length){
+      console.log('Importes igualados a horas × precio:',lista.join(' | '));
+      window._importesCorregidos=lista;
+      try{ localStorage.setItem('importes_corregidos_log',JSON.stringify({fecha:ahora,lista})); }catch(x){}
+      setTimeout(()=>{ try{ showAlert('Se corrigieron '+lista.length+' día(s) con horas sin importe: '+lista.join(' · '),'ok'); }catch(x){} },2500);
+    }
+  }catch(ex){ console.warn('Coherencia de importes:',ex); }
+}
 async function migrarDatosUnaVez(){
   const KEY='mig_20261107_v1';
   try{ if(localStorage.getItem(KEY)) return; }catch(e){}
@@ -1635,6 +1668,7 @@ function rerenderSetNotas(){
   });
 }
 function rerender(){
+  try{ (S.entries||[]).forEach(coherenciaImportes); }catch(x){}
   if(renderScheduled)return;
   renderScheduled=true;
   requestAnimationFrame(()=>{ renderScheduled=false; renderApp(); });
@@ -2014,7 +2048,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final51'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final52'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -19330,6 +19364,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredIns
     await loadVacaciones();
     await migrarDatosUnaVez();
     await migrarPreciosUnaVez();
+    await migrarImportesCoherentes();
     await migrarTransporteUnaVez();
     await migrarVinculosUnaVez();
     // Migración: Groq → Gemini (la key de Gemini se configura en la pestaña IA)
