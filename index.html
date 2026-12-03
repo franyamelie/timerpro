@@ -32,7 +32,7 @@ if('caches' in window){caches.keys().then(function(k){k.forEach(function(c){cach
 
   function tipoDe(nombre,mime){
     nombre=String(nombre||'').toLowerCase();mime=String(mime||'').toLowerCase();
-    if(/backup|\.json$|copia_antes/.test(nombre)) return null; // copias de seguridad: descarga directa (son una protección y no deben depender de cerrar una ventana)
+    if(/\.json$/.test(nombre)||mime==='application/json') return 'json';
     if(/\.pdf$/.test(nombre)||mime==='application/pdf') return 'pdf';
     if(/\.(png|jpe?g|webp|gif)$/.test(nombre)||/^image\//.test(mime)) return 'img';
     if(/\.html?$/.test(nombre)||mime==='text/html') return 'html';
@@ -97,8 +97,11 @@ if('caches' in window){caches.keys().then(function(k){k.forEach(function(c){cach
           catch(e){var t=document.createElement('textarea');t.value=texto||'';document.body.appendChild(t);t.select();try{document.execCommand('copy');}catch(x){}document.body.removeChild(t);fin();}
         });
       }
-      if(o.blob&&!o.principal) btn('⬇ Descargar','#185FA5','#fff',function(){bajar(o.blob,o.nombre||'archivo');hecho();});
-      btn('Cerrar',null,null,cancelar);
+      if(o.tipo==='html'&&o.blob) btn('🖨 Imprimir / guardar PDF','#7c3aed','#fff',function(){
+        o.blob.text().then(function(t){var w=realOpen.call(window,'','_blank');if(!w)return;w.document.write(t);w.document.close();setTimeout(function(){try{w.focus();w.print();}catch(e){}},700);});
+      });
+      if(o.blob&&!o.principal) btn(o.tipo==='json'?'⬇ Descargar copia':'⬇ Descargar','#185FA5','#fff',function(){bajar(o.blob,o.nombre||'archivo');hecho();});
+      btn(o.tipo==='json'?'Cerrar sin descargar':'Cerrar',null,null,cancelar);
       // --- contenido
       function muestra(){
         if(o.tipo==='img'){
@@ -124,6 +127,17 @@ if('caches' in window){caches.keys().then(function(k){k.forEach(function(c){cach
             if(cerrado)return;
             var u2=URL.createObjectURL(o.blob);urls.push(u2);
             body.innerHTML='<iframe src="'+u2+'" style="width:100%;height:100%;min-height:70vh;border:0;background:#fff"></iframe><div style="font-size:12px;color:#666;padding:6px;text-align:center">Si no ves el PDF aquí, pulsa "Descargar" para abrirlo.</div>';
+          });
+        }else if(o.tipo==='json'){
+          o.blob.text().then(function(t){
+            if(cerrado)return;
+            var resumen='',j=null;
+            try{j=JSON.parse(t);}catch(e){}
+            if(j&&typeof j==='object'){
+              var filas='';Object.keys(j).slice(0,60).forEach(function(k){var v=j[k];var d=Array.isArray(v)?(v.length+' elementos'):(v&&typeof v==='object'?(Object.keys(v).length+' campos'):String(v).slice(0,60));filas+='<tr><td style="border:1px solid #ddd;padding:3px 8px;font-weight:600">'+esc(k)+'</td><td style="border:1px solid #ddd;padding:3px 8px">'+esc(d)+'</td></tr>';});
+              resumen='<div style="font-weight:700;margin-bottom:4px">Contenido de la copia</div><table style="border-collapse:collapse;font-size:12px;margin-bottom:10px">'+filas+'</table>';
+            }
+            body.innerHTML='<div style="background:#fff;border-radius:8px;padding:12px 14px;max-width:760px;margin:0 auto;box-shadow:0 1px 3px rgba(0,0,0,.2);font-size:13px;color:#1a1a18">'+resumen+'<div style="font-weight:700;margin:6px 0 4px">Texto del archivo (primeros caracteres)</div><pre style="white-space:pre-wrap;word-break:break-all;font-size:11px;max-height:45vh;overflow:auto;margin:0">'+esc(t.slice(0,4000))+(t.length>4000?'\n… (' +t.length+' caracteres en total)':'')+'</pre><div style="margin-top:8px;font-size:12px;color:#b45309;font-weight:700">⚠ Si cierras sin descargar, esta copia de seguridad NO se guarda.</div></div>';
           });
         }else if(o.tipo==='tabla'){
           var esCsv=/\.csv$/i.test(o.nombre||'')||/csv/i.test(o.blob.type||'');
@@ -215,8 +229,28 @@ if('caches' in window){caches.keys().then(function(k){k.forEach(function(c){cach
   };
 
   /* --- mensajes de texto a WhatsApp / Email --- */
+  window.tpOpenReal=function(){return realOpen.apply(window,arguments);};
   window.open=function(url,t,f){
     try{
+      if(url===''||url==null){
+        var trozos=[],mostrado=false;
+        var tit=(f&&/width=600/.test(f))?'Jornada':((f&&/width=700/.test(f))?'Comparativa':'Informe');
+        var mostrar=function(){
+          if(mostrado)return;mostrado=true;
+          var blob=new Blob([trozos.join('')],{type:'text/html;charset=utf-8'});
+          prev({titulo:tit,tipo:'html',blob:blob,nombre:'TimerPro_'+tit.toLowerCase()+'.html'}).catch(function(){});
+        };
+        var st={closed:false,focus:function(){},blur:function(){},print:function(){},close:function(){},eval:function(){},addEventListener:function(){},
+          document:{open:function(){},write:function(x){trozos.push(x);},writeln:function(x){trozos.push(x+'\n');},close:mostrar}};
+        return st;
+      }
+      if(typeof url==='string'&&/^blob:/.test(url)){
+        fetch(url).then(function(r){return r.blob();}).then(function(b){
+          var tp=(b.type||'').indexOf('html')>=0?'html':tipoDe('x',b.type);
+          if(tp) prev({titulo:'Vista previa',tipo:tp,blob:b,nombre:'TimerPro_documento.html'}).catch(function(){}); else realOpen.call(window,url,t,f);
+        }).catch(function(){realOpen.call(window,url,t,f);});
+        return null;
+      }
       if(typeof url==='string'){
         var m=url.match(/^https:\/\/wa\.me\/\?text=([\s\S]*)$/);
         if(m){
@@ -1931,7 +1965,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final46'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final47'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -7084,7 +7118,7 @@ syncInputs();render();
 if(window.ResizeObserver)new ResizeObserver(layout).observe($("stage"));else window.addEventListener("resize",layout);
 })();
 <\/script></body></html>`;
-  const w=window.open('','_blank');
+  const w=window.tpOpenReal('','_blank');
   if(w){w.document.write(html);w.document.close();return;}
   const blob=new Blob([html],{type:'text/html;charset=utf-8'});
   dlDialog={blob,filename:'TimerPro_ResumenA4_'+resumenFileTag()+'.html',type:'html',title:'Guardar Resumen A4 en este dispositivo'};
