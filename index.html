@@ -1911,7 +1911,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261202-final42'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final43'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -10355,9 +10355,31 @@ function promptComparativaEmpresa(){
 // Llama a Gemini con TODAS las páginas del documento de la empresa en una
 // sola petición (como varias imágenes del mismo mensaje), igual que
 // leerDatosNominaConIA pero para varias páginas y con el prompt de arriba.
-async function leerComparativaEmpresaConIA(geminiKey, imagenes){
+// Word (.docx): se extrae el texto y las tablas (cada fila de tabla en una línea, celdas separadas por " | ")
+async function _cargarMammoth(){
+  if(window.mammoth) return window.mammoth;
+  await new Promise((ok,ko)=>{ const sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js'; sc.onload=ok; sc.onerror=()=>ko(new Error('No se pudo cargar el lector de Word (¿sin conexión?)')); document.head.appendChild(sc); });
+  return window.mammoth;
+}
+async function _docxATexto(file){
+  const m=await _cargarMammoth();
+  const buf=await file.arrayBuffer();
+  const r=await m.convertToHtml({arrayBuffer:buf});
+  const doc=new DOMParser().parseFromString('<body>'+r.value+'</body>','text/html');
+  const out=[];
+  Array.from(doc.body.children).forEach(el=>{
+    if(el.tagName==='TABLE'){
+      el.querySelectorAll('tr').forEach(tr=>{ const f=Array.from(tr.children).map(c=>c.textContent.replace(/\s+/g,' ').trim()).join(' | '); if(f.replace(/[|\s]/g,'')) out.push(f); });
+      out.push('');
+    } else { const t=el.textContent.replace(/\s+/g,' ').trim(); if(t) out.push(t); }
+  });
+  const txt=out.join('\n').trim();
+  if(txt.length<20) throw new Error('No he encontrado texto en el Word. Si el contenido son fotos pegadas dentro del Word, guárdalo como PDF y súbelo así.');
+  return txt;
+}
+async function leerComparativaEmpresaConIA(geminiKey, imagenes, textoWord){
   const _mImg=modeloGeminiParaImagenes();
-  const parts=imagenes.map(dataUrl=>({inline_data:{mime_type:'image/jpeg', data:dataUrl.split(',')[1]}}));
+  const parts=textoWord?[{text:'CONTENIDO DEL DOCUMENTO (extraído de un archivo Word; las filas de las tablas van en una línea con las celdas separadas por " | "):\n\n'+textoWord.slice(0,60000)}]:imagenes.map(dataUrl=>({inline_data:{mime_type:'image/jpeg', data:dataUrl.split(',')[1]}}));
   parts.push({text:promptComparativaEmpresa()});
   const data=await geminiGenerateJSON(
     geminiKey, _mImg,
@@ -10428,15 +10450,20 @@ async function procesarComparativaEmpresa(file, mesKey){
     // poder descargarlo/compartirlo más adelante sin tener que volver a subirlo.
     const archivoOriginalDataUrl=await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=ev=>res(ev.target.result); r.onerror=rej; r.readAsDataURL(file); });
     compEmpresa.archivoOriginal={dataUrl:archivoOriginalDataUrl, fileType:file.type||'', fileName:file.name||'documento-empresa'};
-    let imagenes;
-    if(file.type==='application/pdf'){
+    let imagenes=[], textoWord=null;
+    const esDocx=/\.docx$/i.test(file.name||'')||/wordprocessingml/.test(file.type||'');
+    if(esDocx){
+      textoWord=await _docxATexto(file);
+    } else if(/\.doc$/i.test(file.name||'')||file.type==='application/msword'){
+      showAlert('El formato Word antiguo (.doc) no se puede leer. Ábrelo en Word y guárdalo como .docx (o PDF) y súbelo de nuevo.','err'); compEmpresa.procesando=false; rerender(); return;
+    } else if(file.type==='application/pdf'){
       imagenes=await _pdfPaginasAImagenes(file, 15);
     } else if(file.type.startsWith('image/')){
       imagenes=[archivoOriginalDataUrl];
     } else {
-      showAlert('Solo se admiten imágenes o PDF','err'); compEmpresa.procesando=false; rerender(); return;
+      showAlert('Solo se admiten imágenes, PDF o Word (.docx)','err'); compEmpresa.procesando=false; rerender(); return;
     }
-    const extracted=await leerComparativaEmpresaConIA(geminiKey, imagenes);
+    const extracted=await leerComparativaEmpresaConIA(geminiKey, imagenes, textoWord);
     compEmpresa.items=extracted.items;
     compEmpresa.procesando=false;
     compEmpresa.omitidas=[];
@@ -10630,7 +10657,8 @@ function abrirEmpresaDocOriginal(doc){
   const blob=dataURLtoBlob(doc.dataUrl);
   const ext=(doc.fileType||'').includes('pdf')?'.pdf':((doc.fileName||'').match(/\.\w+$/)||['.jpg'])[0];
   const filename=(doc.fileName||'documento-empresa').replace(/\.\w+$/,'')+ext;
-  dlDialog={blob, filename, type:(doc.fileType||'').includes('pdf')?'pdf':'image', title:'Documento empresa: '+filename};
+  const _esW=/\.docx?$/i.test(filename);
+  dlDialog={blob, filename, type:(doc.fileType||'').includes('pdf')?'pdf':(_esW?'docx':'image'), title:'Documento empresa: '+filename};
   S.modal='dl'; rerender();
 }
 
@@ -11766,8 +11794,8 @@ function renderComparativaEmpresaCard(mesKey){
   return h('div',{class:'card'},
     h('div',{class:'sec-title'},'📎 Comparativa con la empresa'),
     h('div',{style:{fontSize:'.78rem',color:'var(--ink2)',marginBottom:'.5rem'}},
-      'Sube el documento que te da la empresa con las horas extra, festivas, dietas y viajes del mes (foto o PDF, de una o varias páginas) y la IA lo compara día a día con lo que tienes en TimerPro. Queda guardado junto con la nómina de este mes, para poder descargarlo después sin volver a subirlo.'),
-    h('input',{type:'file',accept:'image/*,application/pdf',
+      'Sube el documento que te da la empresa con las horas extra, festivas, dietas y viajes del mes (foto, PDF o Word, de una o varias páginas) y la IA lo compara día a día con lo que tienes en TimerPro. Queda guardado junto con la nómina de este mes, para poder descargarlo después sin volver a subirlo.'),
+    h('input',{type:'file',accept:'image/*,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       on:{change:ev=>{ const f=ev.target.files[0]; if(f) procesarComparativaEmpresa(f, mesKey); ev.target.value=''; }}
     }),
     h('button',{class:'btn btn-g btn-sm',style:{marginTop:'.5rem',width:'100%',padding:'.7rem',fontSize:'1rem',fontWeight:800},
