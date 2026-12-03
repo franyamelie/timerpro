@@ -1965,7 +1965,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final47'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final48'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -6935,7 +6935,7 @@ function openResumenA4(){
     try{(e.fichajes||[]).forEach((f,i)=>{tpTareasDeFichaje(e,i).forEach(t=>{ if(!vistos.has(String(t.id))){vistos.add(String(t.id)); tareas.push([t.titulo||'Tarea',t.otNumero?String(t.otNumero):'']);} });});}catch(_){}
     const wd=wday(r.fecha).slice(0,3), p=r.fecha.split('-');
     return {f:wd+' '+p[2]+'/'+p[1],h:fj.map(f=>(f.entrada||'?')+'→'+(f.salida||'?')).join(' | '),
-      hn:r.hN,he:r.hE,hno:r.hNoc,hfe:r.hFes,ie:+e.importeExtra||0,di:r.dieta,dn:((+e.dieta>0)?1:0)+((e.dietasExtra||[]).length),
+      hn:r.hN,he:r.hE,hno:r.hNoc,hfe:r.hFes,ie:+e.importeExtra||0,ino:+e.importeNocturnas||0,ife:+e.importeFestivas||0,di:r.dieta,dn:((+e.dieta>0)?1:0)+((e.dietasExtra||[]).length),
       co:r.vCoche>0?(uC?Math.round(r.vCoche/uC):1):0,ca:r.vCamion>0?(uK?Math.round(r.vCamion/uK):1):0,vco:r.vCoche,vca:r.vCamion,otr:r.otros,tot:r.total,
       t:tareas,e:lbl(e.ubicacionEntrada),s:lbl(e.ubicacionSalida),n:txt(e.notas).slice(0,400)};
   });
@@ -6984,6 +6984,8 @@ table.r tr.tot td{border-top:2px solid var(--ink);font-weight:700;background:#f0
 <div class="cp"><div class="hd">Concepto</div><div class="hd pr">Precio</div>
 <label class="ck" for="c-di"><input type="checkbox" id="c-di"> Dietas</label><div class="pr"><input type="checkbox" id="p-di" aria-label="Precio de dietas"></div>
 <label class="ck" for="c-he"><input type="checkbox" id="c-he"> H. extras normales</label><div class="pr"><input type="checkbox" id="p-he" aria-label="Precio de horas extras"></div>
+<label class="ck" for="c-no"><input type="checkbox" id="c-no"> H. extras nocturnas</label><div class="pr"><input type="checkbox" id="p-no" aria-label="Precio de horas nocturnas"></div>
+<label class="ck" for="c-fe"><input type="checkbox" id="c-fe"> H. extras festivas</label><div class="pr"><input type="checkbox" id="p-fe" aria-label="Precio de horas festivas"></div>
 <label class="ck" for="c-ca"><input type="checkbox" id="c-ca"> Viajes camión</label><div class="pr"><input type="checkbox" id="p-ca" aria-label="Precio de viajes camión"></div>
 <label class="ck" for="c-co"><input type="checkbox" id="c-co"> Viajes coche</label><div class="pr"><input type="checkbox" id="p-co" aria-label="Precio de viajes coche"></div></div>
 <div class="grp"><div class="grp-t">Detalle propio de TimerPro</div><div class="list">
@@ -7012,29 +7014,29 @@ table.r tr.tot td{border-top:2px solid var(--ink);font-weight:700;background:#f0
 <script>
 (function(){
 var D=${json(D)},M=${json(M)};
-var KEY="tp_resumenA4_v4";
-var FOLIO={"c-di":1,"p-di":1,"c-he":1,"p-he":1,"c-ca":1,"p-ca":1,"c-co":1,"p-co":1,"t-imp":1,"t-liq":1,"t-tot":1,"x-hn":0,"x-horario":0,"x-tareas":0,"x-ot":0,"x-ubic":0,"x-notas":0};
+var KEY="tp_resumenA4_v5";
+var FOLIO={"c-di":1,"p-di":1,"c-he":1,"p-he":1,"c-no":1,"p-no":1,"c-fe":1,"p-fe":1,"c-ca":1,"p-ca":1,"c-co":1,"p-co":1,"t-imp":1,"t-liq":1,"t-tot":1,"x-hn":0,"x-horario":0,"x-tareas":0,"x-ot":0,"x-ubic":0,"x-notas":0};
 var st={orient:"v",size:"m"};for(var k in FOLIO)st[k]=!!FOLIO[k];
 try{var sv=JSON.parse(localStorage.getItem(KEY)||"null");if(sv)for(var k0 in st)if(k0 in sv)st[k0]=sv[k0];}catch(e){}
 var $=function(id){return document.getElementById(id)};
 function eur(v){return (+v).toFixed(2).replace(".",",")+" €"}
 function num(v){return String(Math.round(v*100)/100).replace(".",",")}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
-function syncInputs(){for(var k in FOLIO)$(k).checked=!!st[k];["di","he","ca","co"].forEach(function(c){$("p-"+c).disabled=!st["c-"+c]});$("o-"+st.orient).checked=true;$("s-"+st.size).checked=true}
+function syncInputs(){for(var k in FOLIO)$(k).checked=!!st[k];["di","he","no","fe","ca","co"].forEach(function(c){$("p-"+c).disabled=!st["c-"+c]});$("o-"+st.orient).checked=true;$("s-"+st.size).checked=true}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
 function render(){
- var C=["di","he","ca","co"],HD={di:"Dieta",he:"H. extra",ca:"Camión",co:"Coche"};
+ var C=["di","he","no","fe","ca","co"],HD={di:"Dieta",he:"H. extra",no:"H. noct.",fe:"H. fest.",ca:"Camión",co:"Coche"};
  var todo=C.every(function(c){return st["c-"+c]&&st["p-"+c]});
  var showImp=st["t-imp"]&&todo;
- var T={hn:0,he:0,ie:0,dn:0,di:0,co:0,ca:0,vco:0,vca:0,imp:0};
+ var T={hn:0,he:0,ie:0,hno:0,ino:0,hfe:0,ife:0,otr:0,dn:0,di:0,co:0,ca:0,vco:0,vca:0,imp:0};
  var h='<div class="d-head"><b>'+esc(M.titulo)+'</b><span>'+esc(M.periodo)+' · '+D.length+' jornada'+(D.length===1?'':'s')+'</span></div>';
  if(M.trabajador)h+='<div class="d-sub">'+esc(M.trabajador)+'</div>';
  h+='<table class="r"><thead><tr><th>Fecha</th>'+(st["x-horario"]?'<th>Horario</th>':'')+(st["x-hn"]?'<th class="n">H. norm.</th>':'');
  C.forEach(function(c){if(st["c-"+c])h+='<th class="n">'+HD[c]+'</th>'});
  h+=(showImp?'<th class="n">Importe</th>':'')+'</tr></thead><tbody>';
  D.forEach(function(d){
-  T.hn+=d.hn;T.he+=d.he;T.ie+=d.ie;T.di+=d.di;T.dn+=d.dn;T.co+=d.co;T.ca+=d.ca;T.vco+=d.vco;T.vca+=d.vca;T.imp+=d.tot;
-  var v={di:d.dn?String(d.dn):"",he:d.he?num(d.he):"",ca:d.ca||"",co:d.co||""};
+  T.hn+=d.hn;T.he+=d.he;T.ie+=d.ie;T.hno+=d.hno;T.ino+=d.ino;T.hfe+=d.hfe;T.ife+=d.ife;T.otr+=d.otr;T.di+=d.di;T.dn+=d.dn;T.co+=d.co;T.ca+=d.ca;T.vco+=d.vco;T.vca+=d.vca;T.imp+=d.tot;
+  var v={di:d.dn?String(d.dn):"",he:d.he?num(d.he):"",no:d.hno?num(d.hno):"",fe:d.hfe?num(d.hfe):"",ca:d.ca||"",co:d.co||""};
   var p=d.f.split(" ");
   h+='<tr><td><b>'+p[1]+'</b> <small>'+p[0]+'</small></td>'+(st["x-horario"]?'<td>'+esc(d.h||'')+'</td>':'')+(st["x-hn"]?'<td class="n">'+num(d.hn)+'</td>':'');
   C.forEach(function(c){if(st["c-"+c])h+='<td class="n">'+v[c]+'</td>'});
@@ -7045,7 +7047,7 @@ function render(){
   if(st["x-notas"]&&d.n)x.push('<i>'+esc(d.n)+'</i>');
   x.forEach(function(l){h+='<tr class="x"><td colspan="12">'+l+'</td></tr>'});
  });
- var tv={di:T.dn,he:num(T.he),ca:T.ca,co:T.co};
+ var tv={di:T.dn,he:num(T.he),no:num(T.hno),fe:num(T.hfe),ca:T.ca,co:T.co};
  h+='<tr class="tot"><td>TOTAL</td>'+(st["x-horario"]?'<td></td>':'')+(st["x-hn"]?'<td class="n">'+num(T.hn)+'</td>':'');
  C.forEach(function(c){if(st["c-"+c])h+='<td class="n">'+tv[c]+'</td>'});
  h+=(showImp?'<td class="n">'+eur(T.imp)+'</td>':'')+'</tr></tbody></table>';
@@ -7054,8 +7056,11 @@ function render(){
  function grupos(arr,sing,plu,tot){arr.slice().sort(function(a,b){return b[0]-a[0]}).forEach(function(g){line(g[1]+' '+(g[1]===1?sing:plu)+' × '+eur(g[0]),eur(g[1]*g[0]))});sub+=tot;any=true}
  if(st["c-di"]){if(st["p-di"]&&M.dietas.length)grupos(M.dietas,'dieta','dietas',T.di);else line(T.dn+' dietas')}
  if(st["c-he"]){if(st["p-he"]){line(num(T.he)+' h extras normales'+(T.he?' × '+eur(T.ie/T.he):''),eur(T.ie));sub+=T.ie;any=true}else line(num(T.he)+' h extras normales')}
+ if(st["c-no"]){if(st["p-no"]){line(num(T.hno)+' h extras nocturnas'+(T.hno?' × '+eur(T.ino/T.hno):''),eur(T.ino));sub+=T.ino;any=true}else line(num(T.hno)+' h extras nocturnas')}
+ if(st["c-fe"]){if(st["p-fe"]){line(num(T.hfe)+' h extras festivas'+(T.hfe?' × '+eur(T.ife/T.hfe):''),eur(T.ife));sub+=T.ife;any=true}else line(num(T.hfe)+' h extras festivas')}
  if(st["c-ca"]){if(st["p-ca"]&&M.camion.length)grupos(M.camion,'viaje camión','viajes camión',T.vca);else line(T.ca+' viajes camión')}
  if(st["c-co"]){if(st["p-co"]&&M.coche.length)grupos(M.coche,'viaje coche','viajes coche',T.vco);else line(T.co+' viajes coche')}
+ if(T.otr>0.004&&showImp){line('Otros conceptos',eur(T.otr));sub+=T.otr;any=true}
  var liq='';
  if(st["t-liq"]&&L.length)liq+='<div class="liq-t">LIQUIDACIÓN — '+esc(M.periodo)+'</div>'+L.join('');
  if(st["t-tot"]&&any)liq+='<div class="liq-l liq-g'+(liq?' liq-s':'')+'"><span>TOTAL EXTRAS Y DIETAS</span><span>'+eur(sub)+'</span></div>';
