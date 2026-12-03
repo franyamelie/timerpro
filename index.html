@@ -32,11 +32,13 @@ if('caches' in window){caches.keys().then(function(k){k.forEach(function(c){cach
 
   function tipoDe(nombre,mime){
     nombre=String(nombre||'').toLowerCase();mime=String(mime||'').toLowerCase();
-    if(/plantilla|backup|\.json$|copia_antes/.test(nombre)) return null;
+    if(/backup|\.json$|copia_antes/.test(nombre)) return null; // copias de seguridad: descarga directa (son una protección y no deben depender de cerrar una ventana)
     if(/\.pdf$/.test(nombre)||mime==='application/pdf') return 'pdf';
     if(/\.(png|jpe?g|webp|gif)$/.test(nombre)||/^image\//.test(mime)) return 'img';
     if(/\.html?$/.test(nombre)||mime==='text/html') return 'html';
     if(/\.txt$/.test(nombre)||mime==='text/plain') return 'txt';
+    if(/\.xlsx$/.test(nombre)||/spreadsheetml/.test(mime)||/\.csv$/.test(nombre)||mime==='text/csv') return 'tabla';
+    if(/\.docx$/.test(nombre)||/wordprocessingml/.test(mime)) return 'docx';
     return null;
   }
   function cargaPdfjs(){
@@ -123,6 +125,24 @@ if('caches' in window){caches.keys().then(function(k){k.forEach(function(c){cach
             var u2=URL.createObjectURL(o.blob);urls.push(u2);
             body.innerHTML='<iframe src="'+u2+'" style="width:100%;height:100%;min-height:70vh;border:0;background:#fff"></iframe><div style="font-size:12px;color:#666;padding:6px;text-align:center">Si no ves el PDF aquí, pulsa "Descargar" para abrirlo.</div>';
           });
+        }else if(o.tipo==='tabla'){
+          var esCsv=/\.csv$/i.test(o.nombre||'')||/csv/i.test(o.blob.type||'');
+          (esCsv?o.blob.text():o.blob.arrayBuffer()).then(function(dat){
+            if(cerrado)return;
+            if(!window.XLSX){body.innerHTML='<div style="padding:2rem;text-align:center;color:#666;font-size:13px">No se puede mostrar la tabla aquí. Pulsa "Descargar".</div>';return;}
+            var wb=esCsv?XLSX.read(dat,{type:'string'}):XLSX.read(new Uint8Array(dat),{type:'array'});
+            var h='<style>.tpx table{border-collapse:collapse;font-size:12px;color:#1a1a18}.tpx td,.tpx th{border:1px solid #ccc;padding:3px 7px;white-space:nowrap}</style><div class="tpx">';
+            wb.SheetNames.forEach(function(n){h+='<div style="font-weight:700;margin:10px 0 4px;font-size:13px">'+esc(n)+'</div><div style="overflow:auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);max-height:70vh">'+XLSX.utils.sheet_to_html(wb.Sheets[n],{header:'',footer:''})+'</div>';});
+            body.innerHTML=h+'</div>';
+          }).catch(function(){if(!cerrado)body.innerHTML='<div style="padding:2rem;text-align:center;color:#666;font-size:13px">No se ha podido mostrar la vista previa. Pulsa "Descargar".</div>';});
+        }else if(o.tipo==='docx'){
+          (function(){
+            if(window.mammoth) return Promise.resolve(window.mammoth);
+            return new Promise(function(ok,ko){var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js';sc.onload=function(){ok(window.mammoth);};sc.onerror=function(){ko();};document.head.appendChild(sc);});
+          })().then(function(m){return o.blob.arrayBuffer().then(function(ab){return m.convertToHtml({arrayBuffer:ab});});}).then(function(r){
+            if(cerrado)return;
+            body.innerHTML='<div style="background:#fff;border-radius:8px;padding:16px 20px;max-width:760px;margin:0 auto;box-shadow:0 1px 4px rgba(0,0,0,.25);font-size:14px;line-height:1.5;color:#1a1a18;overflow:auto">'+r.value+'</div>';
+          }).catch(function(){if(!cerrado)body.innerHTML='<div style="padding:2rem;text-align:center;color:#666;font-size:13px">No se ha podido mostrar el Word aquí. Pulsa "Descargar".</div>';});
         }else if(o.tipo==='html'){
           o.blob.text().then(function(t){
             if(cerrado)return;
@@ -1911,7 +1931,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final45'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final46'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -7041,15 +7061,23 @@ $("b-pdf").addEventListener("click",async function(){
   var canvas=await H2C(inner,{scale:2,backgroundColor:"#ffffff",logging:false,useCORS:true});
   sheet.style.transform=oldT;
   var pxPerCss=canvas.width/inner.offsetWidth,sliceH=Math.floor(usablePx*pxPerCss),pages=Math.max(1,Math.ceil((canvas.height-1)/sliceH));
-  var doc=new JP.jsPDF({orientation:land?"landscape":"portrait",unit:"mm",format:"a4",compress:true});
+  var imgs=[];var doc=new JP.jsPDF({orientation:land?"landscape":"portrait",unit:"mm",format:"a4",compress:true});
   for(var i=0;i<pages;i++){
    var sh=Math.min(sliceH,canvas.height-i*sliceH),c=document.createElement("canvas");c.width=canvas.width;c.height=sh;
    var cx=c.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,c.width,c.height);cx.drawImage(canvas,0,i*sliceH,canvas.width,sh,0,0,canvas.width,sh);
    if(i>0)doc.addPage();
-   doc.addImage(c.toDataURL("image/jpeg",0.92),"JPEG",10,10,W-20,(W-20)*sh/canvas.width);
+   var du=c.toDataURL("image/jpeg",0.92);imgs.push(du);
+   doc.addImage(du,"JPEG",10,10,W-20,(W-20)*sh/canvas.width);
   }
-  doc.save("TimerPro_ResumenA4_"+M.tag+".pdf");
-  msg.textContent="PDF descargado ("+pages+" página"+(pages>1?"s":"")+")";
+  var nomPdf="TimerPro_ResumenA4_"+M.tag+".pdf";
+  var ov=document.createElement("div");
+  ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:8px;font-family:system-ui,sans-serif";
+  var pg="";imgs.forEach(function(u){pg+='<img src="'+u+'" style="display:block;width:100%;max-width:'+(land?'900':'640')+'px;margin:0 auto 10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)">'});
+  ov.innerHTML='<div style="background:#fff;border-radius:14px;width:min(900px,98vw);height:min(94vh,960px);display:flex;flex-direction:column;overflow:hidden"><div style="padding:10px 14px;border-bottom:1px solid #e5e3dc;font-weight:700;font-size:14px">Resumen A4 <span style="font-weight:400;color:#888;font-size:12px">· vista previa del PDF ('+pages+' página'+(pages>1?'s':'')+')</span></div><div style="flex:1;overflow:auto;background:#e9e8e3;padding:10px;min-height:0">'+pg+'</div><div style="display:flex;gap:8px;padding:10px 14px;border-top:1px solid #e5e3dc;justify-content:flex-end"><button id="pv-cer" style="border:1px solid #d3d1c7;background:#fff;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer">Cerrar</button><button id="pv-des" style="border:0;background:#185FA5;color:#fff;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer">⬇ Descargar PDF</button></div></div>';
+  document.body.appendChild(ov);
+  ov.querySelector("#pv-cer").onclick=function(){ov.remove();msg.textContent=""};
+  ov.querySelector("#pv-des").onclick=function(){var bl=doc.output("blob"),u=URL.createObjectURL(bl),an=document.createElement("a");an.href=u;an.download=nomPdf;document.body.appendChild(an);an.click();setTimeout(function(){an.remove();URL.revokeObjectURL(u)},4000);ov.remove();msg.textContent="PDF descargado ("+pages+" página"+(pages>1?"s":"")+")"};
+  msg.textContent="Revisa la vista previa y pulsa Descargar PDF";
  }catch(e){msg.textContent="No se pudo crear el PDF: "+e.message}
 });
 syncInputs();render();
@@ -13313,8 +13341,8 @@ function renderModalCustomExport(){
 function renderModalDl(){
   if(!dlDialog)return null;
   var _d=dlDialog;
-  var _t=(window.tpPrev&&_d.blob)?((/\.pdf$/i.test(_d.filename)||/pdf/i.test(_d.blob.type||''))?'pdf':(/\.html?$/i.test(_d.filename)?'html':(/\.(png|jpe?g|webp)$/i.test(_d.filename)?'img':null))):null;
-  if(_t&&!/plantilla/i.test(_d.filename||'')){
+  var _t=(window.tpPrev&&_d.blob)?((/\.pdf$/i.test(_d.filename)||/pdf/i.test(_d.blob.type||''))?'pdf':(/\.html?$/i.test(_d.filename)?'html':(/\.(png|jpe?g|webp)$/i.test(_d.filename)?'img':(/\.(xlsx|csv)$/i.test(_d.filename)?'tabla':(/\.docx$/i.test(_d.filename)?'docx':null))))):null;
+  if(_t){
     if(!_d._pv){
       _d._pv=true;
       setTimeout(function(){
