@@ -2048,7 +2048,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final52'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final53'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -7840,7 +7840,16 @@ function renderDateModeCard(){
             S.resFrom=d.getFullYear()+'-'+(d.getMonth()+1<10?'0':'')+(d.getMonth()+1)+'-01';
             const last=new Date(d.getFullYear(),d.getMonth()+1,0);
             S.resTo=last.toISOString().slice(0,10); rerender();
-          }}},'Mes anterior')
+          }}},'Mes anterior'),
+          h('button',{class:'btn btn-gh btn-sm',on:{click:()=>{
+            const r=periodoRangoDe(periodoKeyDe(today()));
+            S.resFrom=r.inicio; S.resTo=r.fin; rerender();
+          }}},'Ciclo actual 26→25'),
+          h('button',{class:'btn btn-gh btn-sm',on:{click:()=>{
+            let [y,m]=periodoKeyDe(today()).split('-').map(Number); m-=1; if(m<1){m=12;y-=1;}
+            const r=periodoRangoDe(y+'-'+String(m).padStart(2,'0'));
+            S.resFrom=r.inicio; S.resTo=r.fin; rerender();
+          }}},'Ciclo anterior 26→25')
         )
   );
 }
