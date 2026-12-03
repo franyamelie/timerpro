@@ -1911,7 +1911,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final44'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final45'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -10060,7 +10060,7 @@ function mensajeErrorGemini(e){
 }
 // Si el modelo principal está saturado (503/429), se prueban otros modelos
 // Gemini: no suelen estar saturados todos a la vez.
-const GEMINI_RESPALDOS=['gemini-flash-latest','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-lite-latest','gemini-2.0-flash'];
+const GEMINI_RESPALDOS=['gemini-flash-latest','gemini-flash-lite-latest','gemini-3.5-flash-lite','gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash'];
 async function llamarGeminiConRespaldo(modelo,apiKey,body,ms){
   const urlDe=m=>'https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+apiKey;
   const una=m=>fetchConTiempo(urlDe(m),{method:'POST',headers:{'Content-Type':'application/json'},body},ms||25000);
@@ -11035,22 +11035,23 @@ async function geminiGenerateJSON(geminiKey, modelo, contents, generationConfigB
   let ultimo=null; const probados=[];
   const vigentes=await geminiModelosVigentes(geminiKey);
   const lista=[];
-  [modelo,...GEMINI_RESPALDOS,...vigentes].forEach(m=>{ if(m&&lista.indexOf(m)<0) lista.push(m); });
+  [modelo,...GEMINI_RESPALDOS,...vigentes].forEach(m=>{ if(m&&!/^gemini-(1\.|2\.)/.test(m)&&lista.indexOf(m)<0) lista.push(m); }); // los 1.x/2.x ya están retirados
   const dignoDeSiguiente=e=>/saturados|Error Gemini (5\d\d|429|404|400)/.test(String(e&&e.message));
   // Hasta 2 vueltas: si Google esta saturado, se espera unos segundos y se vuelve a probar toda la lista.
-  for(let vuelta=0;vuelta<2;vuelta++){
+  for(let vuelta=0;vuelta<3;vuelta++){
     let todoSaturado=true;
     for(const m of lista.slice(0,12)){
       probados.push(m);
       try{ return await _geminiGenerateJSON1(geminiKey,m,contents,generationConfigBase,!(vuelta===0&&m===lista[0])); }
       catch(e){
+        probados[probados.length-1]=m+':'+((String(e&&e.message).match(/Error Gemini (\d+)/)||[])[1]||(/saturados/.test(String(e&&e.message))?'503':'?'));
         if(!ultimo||!/saturados/.test(String(ultimo.message))||/saturados/.test(String(e.message))) ultimo=e;
         if(!/saturados|Error Gemini (5\d\d|429)/.test(String(e&&e.message))) todoSaturado=false;
         if(!dignoDeSiguiente(e)) throw e;
       }
     }
     if(!todoSaturado) break;
-    if(vuelta===0) await new Promise(r=>setTimeout(r,6000));
+    if(vuelta<2) await new Promise(r=>setTimeout(r,vuelta===0?8000:20000));
   }
   try{ ultimo.message+=' [modelos probados: '+probados.filter((m,i,a)=>a.indexOf(m)===i).join(', ')+']'; }catch(e){}
   throw ultimo;
