@@ -1965,7 +1965,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final48'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final49'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -7406,13 +7406,13 @@ async function exportPlantilla(fromOverride, toOverride, labelOverride, fileTagO
 // ── EXPORTACIÓN PERSONALIZADA: PDF y Excel con los campos elegidos por el usuario ──
 // (Funciones independientes de exportPDFReal/exportExcel — no tocan ni comparten lógica con ellas)
 // ── EXPORTACIÓN PERSONALIZADA HTML (mismo estilo que openExportModal) ──
-function openCustomExportHTML(fields){
+function openCustomExportHTML(fields,soloHtml){
   const entries=getResumenEntries();
-  if(!entries.length){showAlert('No hay jornadas que exportar','err');return;}
+  if(!entries.length){ if(soloHtml) return ''; showAlert('No hay jornadas que exportar','err');return;}
   const anyField=fields.hNormales||fields.hExtra||fields.hNocturnas||fields.hFestivas||
     fields.fichajes||fields.notas||fields.ubicacion||fields.importes||
     fields.dietas||fields.transpCoche||fields.transpCamion||fields.otros||fields.viajes;
-  if(!anyField){showAlert('Selecciona al menos un dato a mostrar','err');return;}
+  if(!anyField){ if(soloHtml) return ''; showAlert('Selecciona al menos un dato a mostrar','err');return;}
 
   const worker=workers.find(w=>w.id===activeWorkerId)||{};
   const company=companies.find(c=>c.id===activeCompanyId)||{};
@@ -7546,6 +7546,7 @@ function openCustomExportHTML(fields){
   ${fields.firma&&worker.firma?`<div style="margin-top:20px;padding-top:10px;border-top:1px solid #e2e8f0"><p style="font-size:11px;color:#334155;margin-bottom:8px">FIRMA DEL TRABAJADOR</p><img src="${worker.firma}" style="max-height:80px;border:1px solid #e2e8f0"><p style="font-size:11px;color:#334155;margin-top:4px">${worker.nombre||''} ${worker.apellidos||''}${worker.dni?' — DNI: '+worker.dni:''}</p></div>`:''}
   </body></html>`;
 
+  if(soloHtml) return htmlContent;
 
   // Download HTML directly (no popup needed)
   const fname='TimerPro_Personalizado_'+resumenFileTag()+'.html';
@@ -13351,6 +13352,12 @@ function renderModalCustomExport(){
   return h('div',{class:'modal-bg',on:{click:ev=>{if(ev.target.classList.contains('modal-bg')){S.modal=null;_restoreResStateIfNeeded();rerender();}}}},
     h('div',{class:'modal-box',style:{maxHeight:'85vh',overflowY:'auto'}},
       h('div',{class:'modal-title'},'🎛️ Exportación personalizada'),
+      (()=>{ let _vp=''; try{ _vp=openCustomExportHTML({...S.customFields},true)||''; }catch(e){ _vp=''; }
+        return h('div',{style:{position:'sticky',top:0,zIndex:5,background:'var(--surf)',paddingBottom:'.4rem',marginBottom:'.4rem',borderBottom:'1px solid var(--brd)'}},
+          h('div',{style:{fontSize:'.72rem',fontWeight:800,color:'var(--acc)',margin:'0 0 .2rem'}},'👁 VISTA PREVIA EN DIRECTO (cambia con lo que marques)'),
+          _vp?h('iframe',{sandbox:'',srcdoc:_vp,style:{width:'100%',height:'230px',border:'1px solid var(--brd)',borderRadius:'8px',background:'#fff'}})
+              :h('div',{style:{fontSize:'.78rem',color:'var(--ink3)',padding:'.8rem',border:'1px dashed var(--brd)',borderRadius:'8px'}},'Marca al menos un dato para ver cómo queda.'));
+      })(),
       h('div',{style:{fontSize:'.75rem',color:'var(--ink2)',marginBottom:'.5rem',lineHeight:1.4}},
         'Elige el periodo y qué datos quieres que aparezcan en el informe.'
       ),
