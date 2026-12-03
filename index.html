@@ -75,7 +75,7 @@ if('caches' in window){caches.keys().then(function(k){k.forEach(function(c){cach
       ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100000;display:flex;align-items:center;justify-content:center;padding:8px;font-family:system-ui,sans-serif';
       var esTxt=(o.tipo==='txt');
       ov.innerHTML='<div style="background:#fff;border-radius:14px;width:min(900px,98vw);height:min(94vh,960px);display:flex;flex-direction:column;overflow:hidden">'
-        +'<div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #e5e3dc"><div style="font-weight:700;font-size:14px;color:#1a1a18;flex:1">'+esc(o.titulo||'Vista previa')+' <span style="font-weight:400;color:#888;font-size:12px">· vista previa</span></div><button id="tpv-x" style="background:none;border:none;font-size:22px;cursor:pointer;color:#888">&#x2715;</button></div>'
+        +'<div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #e5e3dc"><div style="font-weight:700;font-size:14px;color:#1a1a18;flex:1">'+'Vista previa'+((o.titulo&&o.titulo!=='Vista previa')?' <span style="font-weight:400;color:#888;font-size:12px">· '+esc(o.titulo)+'</span>':'')+'</div><button id="tpv-x" style="background:none;border:none;font-size:22px;cursor:pointer;color:#888">&#x2715;</button></div>'
         +'<div id="tpv-body" style="flex:1;overflow:auto;background:#e9e8e3;padding:10px;min-height:0"><div style="text-align:center;color:#666;padding:2rem;font-size:13px">Preparando vista previa…</div></div>'
         +'<div id="tpv-pie" style="display:flex;gap:8px;padding:10px 14px;border-top:1px solid #e5e3dc;flex-wrap:wrap;justify-content:flex-end"></div></div>';
       document.body.appendChild(ov);
@@ -1862,6 +1862,7 @@ function renderAvisosApp(){
     filas.push(h('div',{style:estiloFila('var(--blu-lt, var(--surf2))','var(--brd)')},
       h('span',{style:{flex:1,minWidth:'180px'}},msg),
       h('button',{class:'btn btn-sm btn-g',on:{click:()=>{ emergencyExport(); _lsSet('avisoCopia',hoy); rerender(); }}},'⬇️ Descargar copia'),
+      btnVistaPrevia('Copia de seguridad',[{label:'💾 Copia de seguridad',fn:()=>emergencyExport()}],{width:'auto',gridColumn:'auto',padding:'.3rem .7rem'}),
       h('button',{class:'btn btn-sm btn-gh',on:{click:()=>{ _lsSet('avisoCopia',hoy); rerender(); }}},'Luego')
     ));
   }
@@ -2013,7 +2014,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final50'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final51'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -6961,7 +6962,7 @@ function openExportModal(mode){
   // Además: ofrecer guardar el HTML en el dispositivo
   const fname='TimerPro_'+resumenFileTag()+(cp?'':'_SinImportes')+'.html';
   const blob=new Blob([htmlContent],{type:'text/html;charset=utf-8'});
-  dlDialog={blob,filename:fname,type:'html',title:'Guardar informe en este dispositivo'};
+  dlDialog={blob,filename:fname,type:'html',title:'Vista previa'};
   S.modal='dl';rerender();
 }
 
@@ -7055,7 +7056,7 @@ table.r tr.tot td{border-top:2px solid var(--ink);font-weight:700;background:#f0
 <label class="chip"><input type="radio" name="size" id="s-s" value="s"> Pequeña</label>
 <label class="chip"><input type="radio" name="size" id="s-m" value="m"> Normal</label>
 <label class="chip"><input type="radio" name="size" id="s-l" value="l"> Grande</label></div></div></div></div>
-<div class="btns"><button type="button" id="b-folio">Vista folio (lo esencial)</button><button type="button" id="b-todo" class="sec">Mostrar todo</button><button type="button" id="b-pdf">⬇️ Descargar PDF</button><button type="button" id="b-print" class="sec">🖨️ Imprimir</button><span id="pdfmsg" style="align-self:center;color:var(--muted);font-size:14px"></span></div></section>
+<div class="btns"><button type="button" id="b-prev" class="sec">Vista previa</button><button type="button" id="b-folio">Vista folio (lo esencial)</button><button type="button" id="b-todo" class="sec">Mostrar todo</button><button type="button" id="b-pdf">⬇️ Descargar PDF</button><button type="button" id="b-print" class="sec">🖨️ Imprimir</button><span id="pdfmsg" style="align-self:center;color:var(--muted);font-size:14px"></span></div></section>
 <div class="status" id="status" role="status"></div>
 <div class="stage" id="stage"><div class="scaler" id="scaler"><div class="sheet" id="sheet"><div class="inner" id="inner"></div></div></div></div>
 <p class="note">La línea roja discontinua marca dónde termina cada página. El recuento es aproximado: al imprimir puede variar un poco según la impresora.</p>
@@ -7138,7 +7139,7 @@ for(var k in FOLIO)(function(k){$(k).addEventListener("change",function(e){st[k]
 $("b-folio").addEventListener("click",function(){for(var k in FOLIO)st[k]=!!FOLIO[k];st.orient="v";st.size="m";syncInputs();save();render()});
 $("b-todo").addEventListener("click",function(){for(var k in FOLIO)st[k]=true;syncInputs();save();render()});
 $("b-print").addEventListener("click",function(){window.print()});
-$("b-pdf").addEventListener("click",async function(){
+var _pv=async function(){
  var msg=$("pdfmsg"),H2C=window.html2canvas||(window.opener&&window.opener.html2canvas),JP=(window.jspdf||(window.opener&&window.opener.jspdf));
  if(!H2C||!JP){msg.textContent="No está disponible la librería de PDF (¿sin conexión?). Usa Imprimir.";return}
  msg.textContent="Preparando PDF…";
@@ -7167,7 +7168,7 @@ $("b-pdf").addEventListener("click",async function(){
   ov.querySelector("#pv-des").onclick=function(){var bl=doc.output("blob"),u=URL.createObjectURL(bl),an=document.createElement("a");an.href=u;an.download=nomPdf;document.body.appendChild(an);an.click();setTimeout(function(){an.remove();URL.revokeObjectURL(u)},4000);ov.remove();msg.textContent="PDF descargado ("+pages+" página"+(pages>1?"s":"")+")"};
   msg.textContent="Revisa la vista previa y pulsa Descargar PDF";
  }catch(e){msg.textContent="No se pudo crear el PDF: "+e.message}
-});
+};$("b-pdf").addEventListener("click",_pv);$("b-prev").addEventListener("click",_pv);
 syncInputs();render();
 if(window.ResizeObserver)new ResizeObserver(layout).observe($("stage"));else window.addEventListener("resize",layout);
 })();
@@ -8308,7 +8309,12 @@ function renderResumen(){
           h('button',{class:'btn btn-gh btn-full',on:{click:()=>exportExcel(true,getResumenEntries(),resumenPeriodoLabel(),resumenFileTag())}},'📊 Excel sin importes'),
           h('button',{class:'btn btn-pur btn-full',on:{click:()=>exportPlantilla()}},'📥 Descargar plantilla en blanco'),
           h('button',{class:'btn btn-full',style:{background:'var(--surf2)',border:'1px solid var(--acc)',color:'var(--acc)'},on:{click:()=>{if(!S.customFields)S.customFields=defaultCustomFields();openModal('customExport');}}},'🎛️ Exportación personalizada'),
-          h('button',{class:'btn btn-gh btn-full',on:{click:()=>openResumenA4()}},'📄 Resumen A4 (un folio)')
+          h('button',{class:'btn btn-gh btn-full',on:{click:()=>openResumenA4()}},'📄 Resumen A4 (un folio)'),
+          btnVistaPrevia('Exportar resumen',[
+            {label:'📄 PDF con importes',fn:()=>openExportModal('con')},{label:'📄 PDF sin importes',fn:()=>openExportModal('sin')},
+            {label:'📊 Excel con importes',fn:()=>exportExcel(false,getResumenEntries(),resumenPeriodoLabel(),resumenFileTag())},
+            {label:'📊 Excel sin importes',fn:()=>exportExcel(true,getResumenEntries(),resumenPeriodoLabel(),resumenFileTag())},
+            {label:'📥 Plantilla en blanco',fn:()=>exportPlantilla()}],{padding:'.8rem'})
         )
       )
     )
@@ -8339,6 +8345,7 @@ function renderSincronizar(){
         style:{marginBottom:'.8rem',fontSize:'.82rem'},
         on:{click:descargarPlantillaVisual}
       },'📥 Descargar plantilla interactiva (rellenar y copiar JSON)'),
+      h('div',{style:{display:'grid',marginBottom:'.8rem'}},btnVistaPrevia('Plantilla interactiva',[{label:'📥 Plantilla interactiva',fn:()=>descargarPlantillaVisual()}],{padding:'.7rem'})),
       h('button',{
         class:'btn btn-b btn-full',
         style:{marginBottom:'.8rem',fontSize:'.82rem'},
@@ -8407,6 +8414,7 @@ function renderSincronizar(){
         'Si tienes problemas con la app o pierdes datos, usa este boton para guardar una copia de seguridad ahora mismo en tu dispositivo.'
       ),
       h('button',{class:'btn btn-r btn-full btn-lg',on:{click:emergencyExport}},'🆘 Descargar Backup Ahora'),
+      h('div',{style:{display:'grid',marginTop:'.5rem'}},btnVistaPrevia('Backup de emergencia',[{label:'🆘 Backup',fn:()=>emergencyExport()}],{padding:'.7rem'})),
       h('button',{class:'btn btn-y btn-full btn-lg',style:{marginTop:'.5rem'},on:{click:recoverFromIndexedDB}},'🔄 Recuperar datos de IndexedDB'),
       localStorage.getItem('backup_date')
         ? h('div',{style:{fontSize:'.72rem',color:'var(--ink2)',marginTop:'.5rem',textAlign:'center'}},
@@ -8423,7 +8431,8 @@ function renderSincronizar(){
       h('div',{class:'btn-row'},
         h('button',{class:'btn btn-g btn-full',on:{click:exportJSON}},'📤 Exportar JSON'),
         h('button',{class:'btn btn-b btn-full',on:{click:showQR}},'📱 Mostrar QR')
-      )
+      ),
+      h('div',{style:{display:'grid',marginTop:'.5rem'}},btnVistaPrevia('Copia de seguridad (JSON)',[{label:'📤 Copia JSON',fn:()=>exportJSON()}],{padding:'.7rem'}))
     ),
     h('div',{class:'card'},
       h('div',{class:'sec-title'},'IMPORTAR DESDE PLANTILLA EXCEL'),
@@ -8433,6 +8442,7 @@ function renderSincronizar(){
       h('button',{class:'btn btn-g btn-full',style:{marginBottom:'.8rem'},on:{click:downloadTemplate}},
         '📥 Descargar plantilla Excel'
       ),
+      h('div',{style:{display:'grid',marginBottom:'.8rem'}},btnVistaPrevia('Plantilla Excel',[{label:'📊 Plantilla Excel',fn:()=>downloadTemplate()}],{padding:'.7rem'})),
       h('div',{
         style:{border:'2px dashed var(--acc)',borderRadius:'var(--r)',padding:'1.5rem',textAlign:'center',cursor:'pointer',color:'var(--acc)',background:'var(--acc-lt)'},
         on:{
@@ -8476,6 +8486,7 @@ function renderSincronizar(){
         'Descarga la plantilla del dia (con tus datos ya rellenados), completa los campos en el PDF y arrastrala aqui para importar.'
       ),
       h('button',{class:'btn btn-r btn-full',style:{marginBottom:'.6rem'},on:{click:downloadPDFTemplate}},'PDF Descargar plantilla del dia'),
+      h('div',{style:{display:'grid',marginBottom:'.6rem'}},btnVistaPrevia('Plantilla PDF del día',[{label:'📄 Plantilla PDF',fn:()=>downloadPDFTemplate()}],{padding:'.7rem'})),
 
       h('div',{
         style:{border:'2px dashed var(--red)',borderRadius:'var(--r)',padding:'1.5rem',textAlign:'center',cursor:'pointer',color:'var(--red)',background:'var(--red-lt)'},
@@ -8880,6 +8891,7 @@ function renderModalBackupReminder(){
         class:'btn btn-gh',style:{width:'100%',marginBottom:'.6rem'},
         on:{click:()=>{ close(); exportJSON(); }}
       },'⬇️ Descargar copia JSON'),
+      h('div',{style:{display:'grid',marginBottom:'.6rem'}},btnVistaPrevia('Copia de seguridad (JSON)',[{label:'📤 Copia JSON',fn:()=>exportJSON()}],{padding:'.7rem'})),
       h('button',{
         class:'btn btn-gh',style:{width:'100%',color:'var(--ink3)'},
         on:{click:close}
@@ -12142,7 +12154,7 @@ async function compartirTarjetaTexto(id,titulo,textoFijo){
 // Botón "Vista previa" con pestañas (una por formato): se ve cómo queda cada formato antes de descargar/compartir
 function btnVistaPrevia(titulo,formatos,extra){
   return h('button',{class:'btn btn-pur btn-sm',style:Object.assign({width:'100%',gridColumn:'1 / -1',fontWeight:800},extra||{}),
-    on:{click:()=>{ if(window.tpPrevTabs) window.tpPrevTabs(titulo,formatos); }}},'👁 Vista previa · '+formatos.map(f=>f.label.replace(/^\S+\s/,'')).join(' · '));
+    on:{click:()=>{ if(window.tpPrevTabs) window.tpPrevTabs(titulo,formatos); }}},'Vista previa');
 }
 // Añade a una tarjeta (elemento) su fila de botones 📷 Imagen · 📄 PDF · 📤 Texto
 function conExportar(nodo,id,nombre,titulo,textoFijo){
@@ -13258,7 +13270,11 @@ function renderNominas(){
         h('button',{class:'btn btn-b btn-full',on:{click:()=>exportExcel(false, entriesPeriodo, etiquetaPeriodo, tagPeriodo)}},'📊 Excel con importes'),
         h('button',{class:'btn btn-gh btn-full',on:{click:()=>exportExcel(true, entriesPeriodo, etiquetaPeriodo, tagPeriodo)}},'📊 Excel sin importes'),
         h('button',{class:'btn btn-pur btn-full',on:{click:()=>exportPlantilla(periodoInicio, periodoFin, etiquetaPeriodo, tagPeriodo)}},'📥 Descargar plantilla en blanco'),
-        h('button',{class:'btn btn-full',style:{background:'var(--surf2)',border:'1px solid var(--acc)',color:'var(--acc)'},on:{click:()=>openCustomExportParaPeriodo(mesKey)}},'🎛️ Exportación personalizada')
+        h('button',{class:'btn btn-full',style:{background:'var(--surf2)',border:'1px solid var(--acc)',color:'var(--acc)'},on:{click:()=>openCustomExportParaPeriodo(mesKey)}},'🎛️ Exportación personalizada'),
+        btnVistaPrevia('Exportar el ciclo',[
+          {label:'📄 PDF con importes',fn:()=>exportPDFReal(false, entriesPeriodo, etiquetaPeriodo, [], tagPeriodo)},{label:'📄 PDF sin importes',fn:()=>exportPDFReal(true, entriesPeriodo, etiquetaPeriodo, [], tagPeriodo)},
+          {label:'📊 Excel con importes',fn:()=>exportExcel(false, entriesPeriodo, etiquetaPeriodo, tagPeriodo)},{label:'📊 Excel sin importes',fn:()=>exportExcel(true, entriesPeriodo, etiquetaPeriodo, tagPeriodo)},
+          {label:'📥 Plantilla en blanco',fn:()=>exportPlantilla(periodoInicio, periodoFin, etiquetaPeriodo, tagPeriodo)}],{padding:'.8rem'})
       )
     ),false),
 
@@ -13448,6 +13464,8 @@ function renderModalCustomExport(){
         h('button',{class:'btn btn-g btn-full',on:{click:()=>{const f={...S.customFields};S.modal=null;rerender();setTimeout(()=>{exportCustomPDF(f);_restoreResStateIfNeeded();},200);}}},'📄 Generar PDF'),
         h('button',{class:'btn btn-b btn-full',on:{click:()=>{const f={...S.customFields};S.modal=null;rerender();setTimeout(()=>{exportCustomExcel(f);_restoreResStateIfNeeded();},200);}}},'📊 Generar Excel')
       ),
+      h('div',{style:{display:'grid',marginTop:'.5rem'}},btnVistaPrevia('Exportación personalizada',[
+        {label:'📄 PDF',fn:()=>exportCustomPDF({...S.customFields})},{label:'📊 Excel',fn:()=>exportCustomExcel({...S.customFields})}],{padding:'.8rem'})),
       h('button',{class:'btn btn-gh btn-full',style:{marginTop:'.5rem'},on:{click:()=>{S.modal=null;_restoreResStateIfNeeded();rerender();}}},'Cancelar')
     )
   );
