@@ -983,7 +983,7 @@ function saveAtrasos(mesKey,lista){
 function atrasosMes(mesKey){ try{ return getAtrasos(mesKey).filter(x=>(+x.importe||0)!==0).map(x=>[x.concepto||'',+x.importe||0]); }catch(e){ return []; } }
 // Clave donde se guardan los atrasos del Resumen: si el rango es EXACTAMENTE un ciclo 26→25 se usa la
 // clave del ciclo (así son los mismos que en Nóminas); si es otro rango, se guardan para ese rango.
-function atrKeyResumen(){ try{ if(S.resMode!=='range') return null; const f=S.resFrom||firstDayOfMonth(), t=S.resTo||today(); const k=periodoKeyDe(t); const rg=periodoRangoDe(k); return (rg.inicio===f&&rg.fin===t)?k:('R:'+f+'_'+t); }catch(e){ return null; } }
+function atrKeyResumen(){ try{ if(S.resMode&&S.resMode!=='range') return null; /* sin modo elegido = Rango (el de por defecto) */ const f=S.resFrom||firstDayOfMonth(), t=S.resTo||today(); const k=periodoKeyDe(t); const rg=periodoRangoDe(k); return (rg.inicio===f&&rg.fin===t)?k:('R:'+f+'_'+t); }catch(e){ return null; } }
 function atrasosPeriodoResumen(){ const k=atrKeyResumen(); return k?atrasosMes(k):[]; }
 function sumAtr(l){ return (l||[]).reduce((a,x)=>a+(+x[1]||0),0); }
 function adoptarAtrasos(remoto){
@@ -2082,7 +2082,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final63'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final64'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
