@@ -979,6 +979,11 @@ function saveAtrasos(mesKey,lista){
   localStorage.setItem('tp_atrasos',JSON.stringify(o)); try{ tpNubeCambio(); }catch(e){}
 }
 // Une los atrasos de otro dispositivo/copia con los locales (por id), sin borrar nada.
+// Atrasos como lista [[concepto,importe],...] para resúmenes/exportaciones.
+function atrasosMes(mesKey){ try{ return getAtrasos(mesKey).filter(x=>(+x.importe||0)!==0).map(x=>[x.concepto||'',+x.importe||0]); }catch(e){ return []; } }
+// Los del periodo del Resumen: solo si el rango elegido es EXACTAMENTE un ciclo 26→25.
+function atrasosPeriodoResumen(){ try{ if(S.resMode!=='range') return []; const f=S.resFrom||firstDayOfMonth(), t=S.resTo||today(); const k=periodoKeyDe(t); const rg=periodoRangoDe(k); if(rg.inicio===f&&rg.fin===t) return atrasosMes(k); }catch(e){} return []; }
+function sumAtr(l){ return (l||[]).reduce((a,x)=>a+(+x[1]||0),0); }
 function adoptarAtrasos(remoto){
   try{
     if(!remoto||typeof remoto!=='object') return;
@@ -2075,7 +2080,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final60'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final62'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -7052,8 +7057,7 @@ function openResumenA4(){
   });
   const M={titulo:(company.nombre||'TimerPro')+' — Resumen del ciclo',periodo:resumenPeriodoLabel(),trabajador:worker.nombre||'',tag:resumenFileTag(),
     dietas:Object.keys(liq.dietaPrecios).map(k=>[+k,liq.dietaPrecios[k]]),coche:Object.keys(liq.cochePrecio).map(k=>[+k,liq.cochePrecio[k]]),camion:Object.keys(liq.camionPrecio).map(k=>[+k,liq.camionPrecio[k]]),
-    atr:(function(){ try{ const f=S.resFrom||firstDayOfMonth(), t=S.resTo||today(); const k=periodoKeyDe(t); const rg=periodoRangoDe(k);
-      if(S.resMode==='range'&&rg.inicio===f&&rg.fin===t) return getAtrasos(k).filter(x=>(+x.importe||0)!==0).map(x=>[x.concepto||'',+x.importe||0]); }catch(e){} return []; })()};
+    atr:atrasosPeriodoResumen()};
   const json=o=>JSON.stringify(o).replace(/</g,'\\u003c');
   const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Resumen A4 — TimerPro</title>
 <style>
@@ -7603,6 +7607,7 @@ function openCustomExportHTML(fields,soloHtml){
   });
 
   const totTotal=totIN+totIE+totINoc+totIFes+totD+totT+totO+totViaj;
+  const _atrC=fields.importes?atrasosPeriodoResumen():[];
   const totH=totHN+totHE+totHNoc+totHFes;
 
   const htmlContent=`<!DOCTYPE html><html><head><meta charset="UTF-8">
@@ -7657,7 +7662,8 @@ function openCustomExportHTML(fields,soloHtml){
       ${(fields.transpCoche||fields.transpCamion)&&totT>0?`<tr><td>Transporte${fields.transpCoche&&fields.transpCamion?' (coche+camión)':fields.transpCoche?' (coche)':' (camión)'}</td><td>${nCoche+nCamion} viajes</td><td><strong>${eur2(totT)}</strong></td></tr>`:''}
       ${fields.otros&&totO>0?`<tr><td>Otros conceptos</td><td>—</td>${fields.importes?'<td>'+eur2(totO)+'</td>':''}</tr>`:''}
       ${fields.viajes&&totViaj>0?`<tr><td>Viajes</td><td>—</td>${fields.importes?'<td>'+eur2(totViaj)+'</td>':''}</tr>`:''}
-      <tr class="gran-total"><td>TOTAL${fields.importes&&totTotal>0?' GENERAL':' HORAS'}</td><td>${fh(totH)}</td>${fields.importes&&totTotal>0?'<td>'+totTotal.toFixed(2).replace('.',',')+' €</td>':''}</tr>
+      ${_atrC.map(a=>`<tr><td>Atrasos del mes anterior${a[0]?' — '+String(a[0]).replace(/&/g,'&amp;').replace(/</g,'&lt;'):''}</td><td>—</td><td>${eur2(a[1])}</td></tr>`).join('')}
+      <tr class="gran-total"><td>TOTAL${fields.importes&&(totTotal+sumAtr(_atrC))>0?' GENERAL':' HORAS'}</td><td>${fh(totH)}</td>${fields.importes&&(totTotal+sumAtr(_atrC))>0?'<td>'+(totTotal+sumAtr(_atrC)).toFixed(2).replace('.',',')+' €</td>':''}</tr>
     </table>
   </div>
   ${fields.firma&&worker.firma?`<div style="margin-top:20px;padding-top:10px;border-top:1px solid #e2e8f0"><p style="font-size:11px;color:#334155;margin-bottom:8px">FIRMA DEL TRABAJADOR</p><img src="${worker.firma}" style="max-height:80px;border:1px solid #e2e8f0"><p style="font-size:11px;color:#334155;margin-top:4px">${worker.nombre||''} ${worker.apellidos||''}${worker.dni?' — DNI: '+worker.dni:''}</p></div>`:''}
@@ -8186,6 +8192,8 @@ function renderLiquidacionCard(entries){
   if(liq.totTranspOtro>0) lines.push([liq.nOtroTransp+' viaje(s) otros',eur(liq.totTranspOtro)]);
   if(liq.totO>0) lines.push(['Otros conceptos',eur(liq.totO)]);
   if(liq.totViaj>0) lines.push(['Viajes',eur(liq.totViaj)]);
+  const _atrL=atrasosPeriodoResumen();
+  _atrL.forEach(a=>lines.push(['Atrasos del mes anterior'+(a[0]?' — '+a[0]:''),eur(a[1])]));
 
   return h('div',{class:'card card-hl',style:{border:'1px solid var(--acc)',background:'var(--surf2)'}},
     h('div',{class:'sec-title',style:{color:'var(--acc)'}},'Liquidación — '+resumenPeriodoLabel()),
@@ -8193,7 +8201,7 @@ function renderLiquidacionCard(entries){
       h('span',{},label),h('span',{style:{fontWeight:700}},val)
     )),
     h('div',{class:'total-grad',style:{display:'flex',justifyContent:'space-between',padding:'.6rem 0 0',marginTop:'.3rem',fontWeight:800,fontSize:'1.05rem'}},
-      h('span',{},'TOTAL'),h('span',{},eur(liq.totTotal))
+      h('span',{},'TOTAL'),h('span',{},eur(liq.totTotal+sumAtr(_atrL)))
     )
   );
 }
@@ -8228,7 +8236,7 @@ function renderResumen(){
   }),{hn:0,he:0,hnoc:0,hfes:0,in:0,ie:0,inoc:0,ifes:0,diet:0,transp:0,otros:0,km:0,viajes:0,dias:0,transpCoche:0,transpCamion:0,nCoche:0,nCamion:0,nDietas:0});
 
   const totalH = tot.hn+tot.he+tot.hnoc+tot.hfes;
-  const totalI = tot.in+tot.ie+tot.inoc+tot.ifes+tot.diet+tot.transp+tot.otros+tot.viajes;
+  const totalI = tot.in+tot.ie+tot.inoc+tot.ifes+tot.diet+tot.transp+tot.otros+tot.viajes+sumAtr(atrasosPeriodoResumen());
 
   // Weekly breakdown
   function getWeekKey(fecha){
@@ -11279,7 +11287,8 @@ async function geminiGenerateJSON(geminiKey, modelo, contents, generationConfigB
     try{ const r=await _geminiGenerateJSON1(geminiKey,m,contents,generationConfigBase,true); window._gemFallo=null; return r; }
     catch(e){
       const code=(String(e&&e.message).match(/Error Gemini (\d+)/)||[])[1]||(/saturados/.test(String(e&&e.message))?'503':'?');
-      detalle.push(m+': '+code);
+      const _det=(code==='400'||code==='404')?(' ('+String(e&&e.message||'').replace(/^.*?Error Gemini \d+:\s*/,'').replace(/[\n\r"{}]+/g,' ').replace(/\s+/g,' ').slice(0,110)+')'):'';
+      detalle.push(m+': '+code+_det);
       if(code==='429') cupo=true;
       if(!dignoDeSiguiente(e)) throw e;
     }
@@ -11316,15 +11325,15 @@ async function _geminiGenerateJSON1(geminiKey, modelo, contents, generationConfi
   async function llamar(conThinking){
     const generationConfig={...generationConfigBase, responseMimeType:'application/json'};
     if(conThinking) generationConfig.thinkingConfig={thinkingBudget:0};
-    // Si Google no contesta en 40 s se corta (antes la app podía quedarse "Leyendo…" para siempre)
-    const ctl=new AbortController(); const tmo=setTimeout(()=>ctl.abort(),40000);
+    // Si Google no contesta en 100 s se corta (antes la app podía quedarse "Leyendo…" para siempre)
+    const ctl=new AbortController(); const tmo=setTimeout(()=>ctl.abort(),100000);
     try{
       return await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+modelo+':generateContent?key='+geminiKey,{
         method:'POST', headers:{'Content-Type':'application/json'}, signal:ctl.signal,
         body:JSON.stringify({contents, generationConfig})
       });
     }catch(ex){
-      if(ex&&ex.name==='AbortError') throw new Error('Error Gemini 408: el modelo '+modelo+' no respondió en 40 s');
+      if(ex&&ex.name==='AbortError') throw new Error('Error Gemini 408: el modelo '+modelo+' no respondió en 100 s');
       throw new Error('Error Gemini 0: sin conexión con Google ('+String(ex&&ex.message||ex).slice(0,60)+')');
     }finally{ clearTimeout(tmo); }
   }
@@ -13421,15 +13430,15 @@ function renderNominas(){
       h('div',{style:{fontSize:'.72rem',color:'var(--ink2)',marginBottom:'.5rem'}},
         'Mismos formatos que en Resumen. Al pulsar "Abrir" en el siguiente paso puedes previsualizar el resultado antes de guardarlo o compartirlo.'),
       h('div',{class:'grid-2',style:{gap:'.5rem'}},
-        h('button',{class:'btn btn-g btn-full',on:{click:()=>exportPDFReal(false, entriesPeriodo, etiquetaPeriodo, [], tagPeriodo)}},'📄 PDF con importes'),
-        h('button',{class:'btn btn-gh btn-full',on:{click:()=>exportPDFReal(true, entriesPeriodo, etiquetaPeriodo, [], tagPeriodo)}},'📄 PDF sin importes'),
-        h('button',{class:'btn btn-b btn-full',on:{click:()=>exportExcel(false, entriesPeriodo, etiquetaPeriodo, tagPeriodo)}},'📊 Excel con importes'),
-        h('button',{class:'btn btn-gh btn-full',on:{click:()=>exportExcel(true, entriesPeriodo, etiquetaPeriodo, tagPeriodo)}},'📊 Excel sin importes'),
+        h('button',{class:'btn btn-g btn-full',on:{click:()=>exportPDFReal(false, entriesPeriodo, etiquetaPeriodo, [], tagPeriodo, atrasosMes(mesKey))}},'📄 PDF con importes'),
+        h('button',{class:'btn btn-gh btn-full',on:{click:()=>exportPDFReal(true, entriesPeriodo, etiquetaPeriodo, [], tagPeriodo, atrasosMes(mesKey))}},'📄 PDF sin importes'),
+        h('button',{class:'btn btn-b btn-full',on:{click:()=>exportExcel(false, entriesPeriodo, etiquetaPeriodo, tagPeriodo, atrasosMes(mesKey))}},'📊 Excel con importes'),
+        h('button',{class:'btn btn-gh btn-full',on:{click:()=>exportExcel(true, entriesPeriodo, etiquetaPeriodo, tagPeriodo, atrasosMes(mesKey))}},'📊 Excel sin importes'),
         h('button',{class:'btn btn-pur btn-full',on:{click:()=>exportPlantilla(periodoInicio, periodoFin, etiquetaPeriodo, tagPeriodo)}},'📥 Descargar plantilla en blanco'),
         h('button',{class:'btn btn-full',style:{background:'var(--surf2)',border:'1px solid var(--acc)',color:'var(--acc)'},on:{click:()=>openCustomExportParaPeriodo(mesKey)}},'🎛️ Exportación personalizada'),
         btnVistaPrevia('Exportar el ciclo',[
-          {label:'📄 PDF con importes',fn:()=>exportPDFReal(false, entriesPeriodo, etiquetaPeriodo, [], tagPeriodo)},{label:'📄 PDF sin importes',fn:()=>exportPDFReal(true, entriesPeriodo, etiquetaPeriodo, [], tagPeriodo)},
-          {label:'📊 Excel con importes',fn:()=>exportExcel(false, entriesPeriodo, etiquetaPeriodo, tagPeriodo)},{label:'📊 Excel sin importes',fn:()=>exportExcel(true, entriesPeriodo, etiquetaPeriodo, tagPeriodo)},
+          {label:'📄 PDF con importes',fn:()=>exportPDFReal(false, entriesPeriodo, etiquetaPeriodo, [], tagPeriodo, atrasosMes(mesKey))},{label:'📄 PDF sin importes',fn:()=>exportPDFReal(true, entriesPeriodo, etiquetaPeriodo, [], tagPeriodo, atrasosMes(mesKey))},
+          {label:'📊 Excel con importes',fn:()=>exportExcel(false, entriesPeriodo, etiquetaPeriodo, tagPeriodo, atrasosMes(mesKey))},{label:'📊 Excel sin importes',fn:()=>exportExcel(true, entriesPeriodo, etiquetaPeriodo, tagPeriodo, atrasosMes(mesKey))},
           {label:'📥 Plantilla en blanco',fn:()=>exportPlantilla(periodoInicio, periodoFin, etiquetaPeriodo, tagPeriodo)}],{padding:'.8rem'})
       )
     ),false),
@@ -16407,9 +16416,9 @@ function exportCSV(){
 }
 
 
-async function exportPDFReal(noImportes=false, entriesOverride=null, periodoLabelOverride=null, tasksOverride=null, fileTagOverride=null){
+async function exportPDFReal(noImportes=false, entriesOverride=null, periodoLabelOverride=null, tasksOverride=null, fileTagOverride=null, atrOverride){
   try{
-    if(!window.jspdf){showAlert('Cargando libreria PDF...','err');setTimeout(()=>exportPDFReal(noImportes,entriesOverride,periodoLabelOverride,tasksOverride,fileTagOverride),2000);return;}
+    if(!window.jspdf){showAlert('Cargando libreria PDF...','err');setTimeout(()=>exportPDFReal(noImportes,entriesOverride,periodoLabelOverride,tasksOverride,fileTagOverride,atrOverride),2000);return;}
     const {jsPDF}=window.jspdf;
     const entries=(entriesOverride||filterEntries()).sort((a,b)=>a.fecha.localeCompare(b.fecha));
     const tasks=(tasksOverride!==null?tasksOverride:filterTasks()).sort((a,b)=>a.fecha.localeCompare(b.fecha));
@@ -16467,7 +16476,8 @@ async function exportPDFReal(noImportes=false, entriesOverride=null, periodoLabe
     }),{hn:0,he:0,hnoc:0,hf:0,in_:0,ie:0,inoc:0,if_:0,diet:0,transp:0,otros:0});
     const totalH=tot.hn+tot.he+tot.hnoc+tot.hf;
     const totalImp=tot.in_+tot.ie+tot.inoc+tot.if_;
-    const totalOther=tot.diet+tot.transp+tot.otros;
+    const _atrP=(atrOverride!==undefined&&atrOverride!==null)?atrOverride:atrasosPeriodoResumen();
+    const totalOther=tot.diet+tot.transp+tot.otros+(noImportes?0:sumAtr(_atrP));
     const grandTotal=totalImp+totalOther;
 
     doc.setFillColor(245,245,245);
@@ -16697,6 +16707,7 @@ async function exportPDFReal(noImportes=false, entriesOverride=null, periodoLabe
       resRows.push(['Transporte ('+nt+' viajes)','—','—',eur(tot.transp)]);
     }
     if(!noImportes&&tot.otros>0)resRows.push(['Otros conceptos','—','—',eur(tot.otros)]);
+    if(!noImportes)_atrP.forEach(a=>resRows.push(['Atrasos del mes anterior'+(a[0]?' — '+a[0]:''),'—','—',eur(a[1])]));
     if(resRows.length>0){
       doc.autoTable({
         startY:y,
@@ -16735,9 +16746,9 @@ async function exportPDFReal(noImportes=false, entriesOverride=null, periodoLabe
   }
 }
 
-async function exportExcel(noImportes=false, entriesOverride=null, periodoLabelOverride=null, fileTagOverride=null){
+async function exportExcel(noImportes=false, entriesOverride=null, periodoLabelOverride=null, fileTagOverride=null, atrOverride){
   try{
-    if(!window.XLSX){showAlert('Cargando libreria Excel...','err');setTimeout(()=>exportExcel(noImportes,entriesOverride,periodoLabelOverride,fileTagOverride),2000);return;}
+    if(!window.XLSX){showAlert('Cargando libreria Excel...','err');setTimeout(()=>exportExcel(noImportes,entriesOverride,periodoLabelOverride,fileTagOverride,atrOverride),2000);return;}
     const entries=entriesOverride||filterEntries();
     const tasks=entriesOverride?[]:filterTasks();
     if(!entries.length){showAlert('No hay jornadas que exportar','err');return;}
@@ -16766,7 +16777,10 @@ async function exportExcel(noImportes=false, entriesOverride=null, periodoLabelO
       const ws2=XLSX.utils.aoa_to_sheet(td);ws2['!cols']=[10,8,20,8,8,10,15,8,12,12,30].map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,ws2,'Tareas');
     }
     const tot=entries.reduce((a,e)=>({hn:a.hn+(+e.horasNormales||0),he:a.he+(+e.horasExtra||0),hnoc:a.hnoc+(+e.horasNocturnas||0),hf:a.hf+(+e.horasFestivas||0),in_:a.in_+(+e.importeNormales||0),ie:a.ie+(+e.importeExtra||0),inoc:a.inoc+(+e.importeNocturnas||0),if_:a.if_+(+e.importeFestivas||0),diet:a.diet+(+e.dieta||0)+((e.dietasExtra||[]).reduce((x,d)=>x+(+d.importe||0),0)),transp:a.transp+(+e.transporte||0)}),{hn:0,he:0,hnoc:0,hf:0,in_:0,ie:0,inoc:0,if_:0,diet:0,transp:0});
-    const rd=[['RESUMEN'],['Trabajador:',fWorker.nombre+' '+fWorker.apellidos],['Empresa:',fCompany.nombre],['Periodo:',periodoLabelOverride||filterMonth||'Completo'],[],['HORAS'],['Normales',tot.hn],['Extra',tot.he],['Nocturnas',tot.hnoc],['Festivas',tot.hf],['TOTAL HORAS',tot.hn+tot.he+tot.hnoc+tot.hf],[],['IMPORTES'],['Normales',tot.in_],['Extra',tot.ie],['Nocturnas',tot.inoc],['Festivas',tot.if_],['Subtotal horas',tot.in_+tot.ie+tot.inoc+tot.if_],[],['OTROS'],['Dietas',tot.diet],['Transporte',tot.transp],[],['TOTAL GENERAL',tot.in_+tot.ie+tot.inoc+tot.if_+tot.diet+tot.transp]];
+    const rd=[['RESUMEN'],['Trabajador:',fWorker.nombre+' '+fWorker.apellidos],['Empresa:',fCompany.nombre],['Periodo:',periodoLabelOverride||filterMonth||'Completo'],[],['HORAS'],['Normales',tot.hn],['Extra',tot.he],['Nocturnas',tot.hnoc],['Festivas',tot.hf],['TOTAL HORAS',tot.hn+tot.he+tot.hnoc+tot.hf],[],['IMPORTES'],['Normales',tot.in_],['Extra',tot.ie],['Nocturnas',tot.inoc],['Festivas',tot.if_],['Subtotal horas',tot.in_+tot.ie+tot.inoc+tot.if_],[],['OTROS'],['Dietas',tot.diet],['Transporte',tot.transp]];
+    const _atrX=noImportes?[]:((atrOverride!==undefined&&atrOverride!==null)?atrOverride:atrasosPeriodoResumen());
+    _atrX.forEach(a=>rd.push(['Atrasos del mes anterior'+(a[0]?' - '+a[0]:''),a[1]]));
+    rd.push([],['TOTAL GENERAL',tot.in_+tot.ie+tot.inoc+tot.if_+tot.diet+tot.transp+sumAtr(_atrX)]);
     const ws3=XLSX.utils.aoa_to_sheet(rd);ws3['!cols']=[{wch:20},{wch:15}];XLSX.utils.book_append_sheet(wb,ws3,'Resumen');
     const fname='TimerPro_'+(noImportes?'SinImportes_':'')+(fileTagOverride||today())+'.xlsx';
     const arr=XLSX.write(wb,{bookType:'xlsx',type:'array'});
