@@ -2082,7 +2082,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final64'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final65'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -6925,6 +6925,7 @@ function openExportModal(mode){
   });
 
   const totTotal=totIN+totIE+totINoc+totIFes+totD+totT+totO+totViaj;
+  const _atrH=cp?atrasosPeriodoResumen():[]; const _totConAtr=totTotal+sumAtr(_atrH);
 
   const htmlContent=`<!DOCTYPE html><html><head><meta charset="UTF-8">
   <title>Informe TimerPro</title>
@@ -7010,7 +7011,8 @@ function openExportModal(mode){
       ${cp&&totTranspOtro>0?`<tr><td>Transporte otros</td><td>${nOtroTransp} viajes</td><td>${eur2(totTranspOtro)}</td></tr>`:''}
       ${cp&&totO>0?`<tr><td>Otros conceptos</td><td>—</td><td>${eur2(totO)}</td></tr>`:''}
       ${cp&&totViaj>0?`<tr><td>Viajes</td><td>—</td><td>${eur2(totViaj)}</td></tr>`:''}
-      ${cp?`<tr class="gran-total"><td>TOTAL</td><td>${fhd(totHN+totHE+totHNoc+totHFes)}</td><td>${totTotal.toFixed(2).replace('.',',')} €</td></tr>`:`<tr class="gran-total"><td>TOTAL HORAS</td><td colspan="2">${fhd(totHN+totHE+totHNoc+totHFes)}</td></tr>`}
+      ${_atrH.map(a=>`<tr><td>Atrasos del mes anterior${a[0]?' — '+String(a[0]).replace(/&/g,'&amp;').replace(/</g,'&lt;'):''}</td><td>—</td><td>${eur2(a[1])}</td></tr>`).join('')}
+      ${cp?`<tr class="gran-total"><td>TOTAL</td><td>${fhd(totHN+totHE+totHNoc+totHFes)}</td><td>${_totConAtr.toFixed(2).replace('.',',')} €</td></tr>`:`<tr class="gran-total"><td>TOTAL HORAS</td><td colspan="2">${fhd(totHN+totHE+totHNoc+totHFes)}</td></tr>`}
     </table>
   </div>
   </body></html>`;
