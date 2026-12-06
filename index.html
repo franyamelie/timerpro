@@ -2075,7 +2075,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final55'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final60'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -7051,7 +7051,9 @@ function openResumenA4(){
       t:tareas,e:lbl(e.ubicacionEntrada),s:lbl(e.ubicacionSalida),n:txt(e.notas).slice(0,400)};
   });
   const M={titulo:(company.nombre||'TimerPro')+' — Resumen del ciclo',periodo:resumenPeriodoLabel(),trabajador:worker.nombre||'',tag:resumenFileTag(),
-    dietas:Object.keys(liq.dietaPrecios).map(k=>[+k,liq.dietaPrecios[k]]),coche:Object.keys(liq.cochePrecio).map(k=>[+k,liq.cochePrecio[k]]),camion:Object.keys(liq.camionPrecio).map(k=>[+k,liq.camionPrecio[k]])};
+    dietas:Object.keys(liq.dietaPrecios).map(k=>[+k,liq.dietaPrecios[k]]),coche:Object.keys(liq.cochePrecio).map(k=>[+k,liq.cochePrecio[k]]),camion:Object.keys(liq.camionPrecio).map(k=>[+k,liq.camionPrecio[k]]),
+    atr:(function(){ try{ const f=S.resFrom||firstDayOfMonth(), t=S.resTo||today(); const k=periodoKeyDe(t); const rg=periodoRangoDe(k);
+      if(S.resMode==='range'&&rg.inicio===f&&rg.fin===t) return getAtrasos(k).filter(x=>(+x.importe||0)!==0).map(x=>[x.concepto||'',+x.importe||0]); }catch(e){} return []; })()};
   const json=o=>JSON.stringify(o).replace(/</g,'\\u003c');
   const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Resumen A4 — TimerPro</title>
 <style>
@@ -7083,6 +7085,7 @@ table.r{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 table.r th{background:var(--ink);color:#fff;text-align:left;padding:.4em .5em;font-weight:700;white-space:nowrap}
 table.r td{padding:.32em .5em;border-top:1px solid var(--rule);vertical-align:top;white-space:nowrap}
 table.r .n{text-align:right}
+table.r tr.z td{background:#e8edf4;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 table.r tr.x td{border-top:0;padding-top:0;white-space:normal;color:var(--ink-soft);font-size:.92em;padding-left:1.4em}
 table.r tr.x i{font-style:italic}
 table.r tr.tot td{border-top:2px solid var(--ink);font-weight:700;background:#f0fdf4;color:#166534}
@@ -7140,6 +7143,7 @@ function render(){
  var todo=C.every(function(c){return st["c-"+c]&&st["p-"+c]});
  var showImp=st["t-imp"]&&todo;
  var T={hn:0,he:0,ie:0,hno:0,ino:0,hfe:0,ife:0,otr:0,dn:0,di:0,co:0,ca:0,vco:0,vca:0,imp:0};
+  window._zi=0;
  var h='<div class="d-head"><b>'+esc(M.titulo)+'</b><span>'+esc(M.periodo)+' · '+D.length+' jornada'+(D.length===1?'':'s')+'</span></div>';
  if(M.trabajador)h+='<div class="d-sub">'+esc(M.trabajador)+'</div>';
  h+='<table class="r"><thead><tr><th>Fecha</th>'+(st["x-horario"]?'<th>Horario</th>':'')+(st["x-hn"]?'<th class="n">H. norm.</th>':'');
@@ -7149,14 +7153,15 @@ function render(){
   T.hn+=d.hn;T.he+=d.he;T.ie+=d.ie;T.hno+=d.hno;T.ino+=d.ino;T.hfe+=d.hfe;T.ife+=d.ife;T.otr+=d.otr;T.di+=d.di;T.dn+=d.dn;T.co+=d.co;T.ca+=d.ca;T.vco+=d.vco;T.vca+=d.vca;T.imp+=d.tot;
   var v={di:d.dn?String(d.dn):"",he:d.he?num(d.he):"",no:d.hno?num(d.hno):"",fe:d.hfe?num(d.hfe):"",ca:d.ca||"",co:d.co||""};
   var p=d.f.split(" ");
-  h+='<tr><td><b>'+p[1]+'</b> <small>'+p[0]+'</small></td>'+(st["x-horario"]?'<td>'+esc(d.h||'')+'</td>':'')+(st["x-hn"]?'<td class="n">'+num(d.hn)+'</td>':'');
+  window._zi=(window._zi||0)+1; var zk=(window._zi%2===0)?' class="z"':'';
+  h+='<tr'+zk+'><td><b>'+p[1]+'</b> <small>'+p[0]+'</small></td>'+(st["x-horario"]?'<td>'+esc(d.h||'')+'</td>':'')+(st["x-hn"]?'<td class="n">'+num(d.hn)+'</td>':'');
   C.forEach(function(c){if(st["c-"+c])h+='<td class="n">'+v[c]+'</td>'});
   h+=(showImp?'<td class="n">'+(d.tot?'<b>'+eur(d.tot)+'</b>':'')+'</td>':'')+'</tr>';
   var x=[];
   if((st["x-tareas"]||st["x-ot"])&&d.t.length){var l=d.t.map(function(t){if(st["x-tareas"]&&st["x-ot"])return esc(t[0])+(t[1]?' (OT '+esc(t[1])+')':'');return st["x-tareas"]?esc(t[0]):(t[1]?'OT '+esc(t[1]):'')}).filter(Boolean).join(' · ');if(l)x.push(l)}
   if(st["x-ubic"]&&(d.e||d.s))x.push('Entrada: '+esc(d.e||'–')+' → Salida: '+esc(d.s||'–'));
   if(st["x-notas"]&&d.n)x.push('<i>'+esc(d.n)+'</i>');
-  x.forEach(function(l){h+='<tr class="x"><td colspan="12">'+l+'</td></tr>'});
+  x.forEach(function(l){h+='<tr class="x'+(zk?' z':'')+'"><td colspan="12">'+l+'</td></tr>'});
  });
  var tv={di:T.dn,he:num(T.he),no:num(T.hno),fe:num(T.hfe),ca:T.ca,co:T.co};
  h+='<tr class="tot"><td>TOTAL</td>'+(st["x-horario"]?'<td></td>':'')+(st["x-hn"]?'<td class="n">'+num(T.hn)+'</td>':'');
@@ -7172,6 +7177,7 @@ function render(){
  if(st["c-ca"]){if(st["p-ca"]&&M.camion.length)grupos(M.camion,'viaje camión','viajes camión',T.vca);else line(T.ca+' viajes camión')}
  if(st["c-co"]){if(st["p-co"]&&M.coche.length)grupos(M.coche,'viaje coche','viajes coche',T.vco);else line(T.co+' viajes coche')}
  if(T.otr>0.004&&showImp){line('Otros conceptos',eur(T.otr));sub+=T.otr;any=true}
+ (M.atr||[]).forEach(function(a){if(showImp){line('Atrasos del mes anterior'+(a[0]?' — '+esc(a[0]):''),eur(a[1]));sub+=a[1];any=true}});
  var liq='';
  if(st["t-liq"]&&L.length)liq+='<div class="liq-t">LIQUIDACIÓN — '+esc(M.periodo)+'</div>'+L.join('');
  if(st["t-tot"]&&any)liq+='<div class="liq-l liq-g'+(liq?' liq-s':'')+'"><span>TOTAL EXTRAS Y DIETAS</span><span>'+eur(sub)+'</span></div>';
@@ -8108,7 +8114,7 @@ function renderDiasTableGeneric(entries, allDates){
   const cols=['Fecha','Dieta','H.norm','H.extra','H.noct','H.fest','V.cam','V.coch','Otros','Total'];
   const rowsHtml = liq.dayRows.map(d=>{
     const fechaCorta = d.fecha.split('-').reverse().join('.');
-    return `<tr style="border-bottom:1px solid var(--brd)">
+    return `<tr style="border-bottom:1px solid var(--brd);${(liq.dayRows.indexOf(d)%2)?'background:rgba(100,116,139,.12)':''}">
       <td style="padding:.55rem .7rem;white-space:nowrap;color:var(--ink)">${fechaCorta} <span style="color:${wdayColor[d.dayType]||'var(--ink3)'};font-weight:600">${wday(d.fecha)}</span></td>
       ${numTd(eur(d.dieta))}
       ${numTd(fh(d.hN))}
@@ -10646,6 +10652,7 @@ async function procesarComparativaEmpresa(file, mesKey){
   if(!geminiKey){ showAlert('Necesitas una API Key de Gemini. Ve a la pestaña IA y configúrala primero (gratis en aistudio.google.com/apikey).','err'); return; }
   compEmpresa.procesando=true; compEmpresa.items=null; compEmpresa.preguntas=null; compEmpresa.resultado=null;
   compEmpresa.mesKey=mesKey||null; compEmpresa.archivoOriginal=null;
+  const _tokLeer=Date.now(); compEmpresa.tok=_tokLeer;
   rerender();
   showAlert('🤖 Leyendo el documento de la empresa con IA...');
   try{
@@ -10667,10 +10674,12 @@ async function procesarComparativaEmpresa(file, mesKey){
       showAlert('Solo se admiten imágenes, PDF o Word (.docx)','err'); compEmpresa.procesando=false; rerender(); return;
     }
     const extracted=await leerComparativaEmpresaConIA(geminiKey, imagenes, textoWord);
+    if(compEmpresa.tok!==_tokLeer) return; // el usuario canceló la lectura
     compEmpresa.items=extracted.items;
     compEmpresa.procesando=false;
     compEmpresa.omitidas=[];
     compEmpresa.rango=mesKey?periodoRangoDe(mesKey):null;
+    if(compEmpresa.rango){ const _nAnio=corregirAnioComparativa(compEmpresa.items,compEmpresa.rango); if(_nAnio) showAlert('ℹ️ El documento no traía el año: he puesto el del ciclo ('+_nAnio+' fechas).'); }
     const _extraFC=compEmpresa.rango?preguntasFueraDeCiclo(compEmpresa.items,compEmpresa.rango,mesKey):[];
     const _todas=_extraFC.some(q=>q.tipo==='docOtroCiclo')?_extraFC:(extracted.preguntas||[]).concat(_extraFC);
     if(_todas.length){
@@ -10683,6 +10692,7 @@ async function procesarComparativaEmpresa(file, mesKey){
       rerender();
     }
   }catch(e){
+    if(compEmpresa.tok!==_tokLeer) return; // canceló: no se muestra nada
     compEmpresa.procesando=false;
     showAlert('Error al leer el documento: '+String(e.message).slice(0,160),'err');
     console.error(e);
@@ -10695,6 +10705,24 @@ async function procesarComparativaEmpresa(file, mesKey){
 // Todo va enfocado al ciclo 26→25 que se está calculando. Si en el documento
 // hay algo fuera de lugar (fechas ilegibles, líneas de otro ciclo, o un
 // documento que parece de otro ciclo entero), la app NO lo decide sola: pregunta.
+// Los documentos de la empresa suelen traer solo día/mes (26/10, 03/11...) y la IA a veces se
+// inventa el año (p. ej. 2023). Si la mayoría de fechas caen fuera de los años del ciclo, se les pone
+// el año que corresponde al ciclo (el de inicio si el mes es >= al de inicio, si no el de fin).
+function corregirAnioComparativa(items, rg){
+  try{
+    const ok=f=>/^\d{4}-\d{2}-\d{2}$/.test(f||'');
+    const yi=rg.inicio.slice(0,4), yf=rg.fin.slice(0,4), mi=+rg.inicio.slice(5,7);
+    const val=items.filter(it=>ok(it.fecha));
+    if(val.length<3) return 0;
+    const malAnio=val.filter(it=>it.fecha.slice(0,4)!==yi && it.fecha.slice(0,4)!==yf);
+    if(malAnio.length<val.length/2) return 0;
+    let n=0;
+    val.forEach(it=>{ const y=it.fecha.slice(0,4); if(y===yi||y===yf) return;
+      const mm=+it.fecha.slice(5,7); const ny=(yi===yf)?yi:(mm>=mi?yi:yf);
+      it.fecha=ny+it.fecha.slice(4); n++; });
+    return n;
+  }catch(e){ return 0; }
+}
 function preguntasFueraDeCiclo(items, rg, mesKey){
   const out=[];
   const ok=f=>/^\d{4}-\d{2}-\d{2}$/.test(f||'');
@@ -11245,7 +11273,7 @@ async function geminiGenerateJSON(geminiKey, modelo, contents, generationConfigB
   [modelo,...GEMINI_RESPALDOS,...vigentes].forEach(m=>{ if(m&&!/^gemini-(1\.|2\.)/.test(m)&&lista.indexOf(m)<0) lista.push(m); }); // los 1.x/2.x ya están retirados
   const desde=Math.max(0,+window._gemDesde||0); window._gemDesde=0;
   const tanda=lista.slice(desde,desde+3);
-  const dignoDeSiguiente=e=>/saturados|Error Gemini (5\d\d|429|404|400)/.test(String(e&&e.message));
+  const dignoDeSiguiente=e=>/saturados|Error Gemini (5\d\d|429|404|400|408|0)/.test(String(e&&e.message));
   const detalle=[]; let cupo=false;
   for(const m of tanda){
     try{ const r=await _geminiGenerateJSON1(geminiKey,m,contents,generationConfigBase,true); window._gemFallo=null; return r; }
@@ -11288,10 +11316,17 @@ async function _geminiGenerateJSON1(geminiKey, modelo, contents, generationConfi
   async function llamar(conThinking){
     const generationConfig={...generationConfigBase, responseMimeType:'application/json'};
     if(conThinking) generationConfig.thinkingConfig={thinkingBudget:0};
-    return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+modelo+':generateContent?key='+geminiKey,{
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({contents, generationConfig})
-    });
+    // Si Google no contesta en 40 s se corta (antes la app podía quedarse "Leyendo…" para siempre)
+    const ctl=new AbortController(); const tmo=setTimeout(()=>ctl.abort(),40000);
+    try{
+      return await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+modelo+':generateContent?key='+geminiKey,{
+        method:'POST', headers:{'Content-Type':'application/json'}, signal:ctl.signal,
+        body:JSON.stringify({contents, generationConfig})
+      });
+    }catch(ex){
+      if(ex&&ex.name==='AbortError') throw new Error('Error Gemini 408: el modelo '+modelo+' no respondió en 40 s');
+      throw new Error('Error Gemini 0: sin conexión con Google ('+String(ex&&ex.message||ex).slice(0,60)+')');
+    }finally{ clearTimeout(tmo); }
   }
   let conThinking=true;
   let res=await llamar(conThinking);
@@ -12038,7 +12073,8 @@ function renderComparativaEmpresaCard(mesKey){
     }),
     h('button',{class:'btn btn-g btn-sm',style:{marginTop:'.5rem',width:'100%',padding:'.7rem',fontSize:'1rem',fontWeight:800},
       on:{click:()=>abrirEscaner({tipo:'empresa',mesKey})}},'📄 Escanear el resumen de la empresa con la cámara'),
-    compEmpresa.procesando?h('div',{style:{fontSize:'.8rem',color:'var(--acc)',marginTop:'.5rem'}},'🤖 Leyendo documento...'):null,
+    compEmpresa.procesando?h('div',{style:{fontSize:'.8rem',color:'var(--acc)',marginTop:'.5rem',display:'flex',alignItems:'center',gap:'.6rem',flexWrap:'wrap'}},'🤖 Leyendo documento...',
+      h('button',{class:'btn btn-r btn-sm',on:{click:()=>{ compEmpresa.tok=0; compEmpresa.procesando=false; showAlert('Lectura cancelada'); rerender(); }}},'✕ Cancelar')):null,
     docsDelMes.length===0
       ? null
       : h('div',{style:{marginTop:'.6rem',display:'flex',flexDirection:'column',gap:'.4rem'}},
@@ -12951,7 +12987,9 @@ function renderModalCompPreguntas(){
     style:{position:'fixed',inset:0,background:'rgba(0,0,0,.6)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:9999,padding:'1rem'}
   },
     h('div',{style:{background:'var(--surf)',borderRadius:'var(--r2)',padding:'1.1rem',maxWidth:'460px',width:'100%',maxHeight:'88vh',overflowY:'auto'}},
-      h('div',{style:{fontWeight:800,fontSize:'1rem',marginBottom:'.5rem'}},'Antes de generar la comparativa...'),
+      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:'.5rem',marginBottom:'.5rem'}},
+        h('div',{style:{fontWeight:800,fontSize:'1rem'}},'Antes de generar la comparativa...'),
+        h('button',{class:'btn btn-gh btn-sm',title:'Cerrar sin generar la comparativa',on:{click:()=>{ S.modal=null; compEmpresa.preguntas=null; compEmpresa.respuestas={}; compEmpresa.items=null; compEmpresa.procesando=false; rerender(); }}},'✕ Cerrar')),
       h('div',{style:{fontSize:'.78rem',color:'var(--ink2)',marginBottom:'.8rem'}},
         'La IA tiene alguna duda al leer el documento. Resuélvela para que el informe salga correcto:'),
       ...preguntas.map(p=>h('div',{style:{marginBottom:'.8rem',background:'var(--surf2)',borderRadius:'var(--r2)',padding:'.6rem .8rem',border:'1px solid var(--brd)'}},
