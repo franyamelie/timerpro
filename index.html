@@ -966,11 +966,36 @@ function mesesDisponibles(){
 }
 // Totales que la propia app ya tiene calculados para un periodo de nómina
 // (26 al 25), para poder compararlos con lo que diga la nómina real.
+// ── Atrasos del mes anterior: importes que arrastra la empresa de otros ciclos
+// (dietas, viajes, gratificaciones...). Se guardan por ciclo (mesKey) y se suman al total del ciclo.
+function getAtrasosTodos(){
+  try{ const o=JSON.parse(localStorage.getItem('tp_atrasos')||'null'); return (o&&typeof o==='object')?o:{}; }catch(e){ return {}; }
+}
+function getAtrasos(mesKey){ const a=getAtrasosTodos()[mesKey]; return Array.isArray(a)?a:[]; }
+function saveAtrasos(mesKey,lista){
+  const o=getAtrasosTodos();
+  const l=(lista||[]).filter(x=>x&&(String(x.concepto||'').trim()||(+x.importe||0)));
+  if(l.length) o[mesKey]=l; else delete o[mesKey];
+  localStorage.setItem('tp_atrasos',JSON.stringify(o)); try{ tpNubeCambio(); }catch(e){}
+}
+// Une los atrasos de otro dispositivo/copia con los locales (por id), sin borrar nada.
+function adoptarAtrasos(remoto){
+  try{
+    if(!remoto||typeof remoto!=='object') return;
+    const o=getAtrasosTodos();
+    Object.keys(remoto).forEach(m=>{
+      const loc=Array.isArray(o[m])?o[m]:[]; const ids=new Set(loc.map(x=>x.id));
+      const nuevos=(Array.isArray(remoto[m])?remoto[m]:[]).filter(x=>x&&x.id&&!ids.has(x.id));
+      if(nuevos.length) o[m]=[...loc,...nuevos];
+    });
+    localStorage.setItem('tp_atrasos',JSON.stringify(o));
+  }catch(e){}
+}
 function computeMonthTotals(periodoKey){
   const {inicio,fin}=periodoRangoDe(periodoKey);
   const t={horasNormales:0,horasExtra:0,horasNocturnas:0,horasFestivas:0,
     importeNormales:0,importeExtra:0,importeNocturnas:0,importeFestivas:0,
-    dieta:0,transporte:0,viajes:0,km:0,otrosConceptos:0,dias:0,sueldoBase:0,guardia:0};
+    dieta:0,transporte:0,viajes:0,km:0,otrosConceptos:0,dias:0,sueldoBase:0,guardia:0,atrasos:0,atrasosSujeto:0,atrasosExento:0};
   S.entries.filter(e=>e.fecha>=inicio && e.fecha<=fin).forEach(e=>{
     t.horasNormales+=(+e.horasNormales||0); t.horasExtra+=(+e.horasExtra||0);
     t.horasNocturnas+=(+e.horasNocturnas||0); t.horasFestivas+=(+e.horasFestivas||0);
@@ -987,12 +1012,14 @@ function computeMonthTotals(periodoKey){
   // total coincida con lo que realmente cobra el usuario cada nómina.
   t.sueldoBase=getTarifa('sueldoBase',0);
   t.guardia=getTarifa('guardia',0);
+  getAtrasos(periodoKey).forEach(a=>{ const v=+a.importe||0; if(a.tributa) t.atrasosSujeto+=v; else t.atrasosExento+=v; });
+  t.atrasos=t.atrasosSujeto+t.atrasosExento;
   Object.keys(t).forEach(k=>{ if(k!=='dias') t[k]=Math.round(t[k]*100)/100; });
   return t;
 }
 function totalPeriodo(app){
   return app.importeNormales+app.importeExtra+app.importeNocturnas+app.importeFestivas
-    +app.dieta+app.transporte+app.viajes+app.otrosConceptos+app.sueldoBase+app.guardia;
+    +app.dieta+app.transporte+app.viajes+app.otrosConceptos+app.sueldoBase+app.guardia+(app.atrasos||0);
 }
 const defPayslip = (mes) => ({mes:mes||'', fileName:'', uploadedAt:'', extracted:{}, comparisonSummary:'', dataUrl:'', fileType:''});
 // Documento de la empresa (horas extra/festivas/dietas/viajes) para la
@@ -1071,9 +1098,9 @@ function simularNomina(app, irpfPct, ssPct){
   // estaban exentos aparte.
   const pactado=app.sueldoBase+app.guardia;
   const brutoSujetoRetencion=app.importeNormales+app.importeExtra
-    +app.importeNocturnas+app.importeFestivas+app.otrosConceptos;
+    +app.importeNocturnas+app.importeFestivas+app.otrosConceptos+(app.atrasosSujeto||0);
   const brutoSujeto=pactado+brutoSujetoRetencion;
-  const exento=app.dieta+app.transporte+app.viajes;
+  const exento=app.dieta+app.transporte+app.viajes+(app.atrasosExento||0);
   const brutoTotal=brutoSujeto+exento;
   const dedIRPF=brutoSujetoRetencion*(irpfPct||0)/100;
   const dedSS=brutoSujetoRetencion*(ssPct||0)/100;
@@ -2048,7 +2075,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261203-final53'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final55'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -7836,10 +7863,11 @@ function renderDateModeCard(){
             on:{change:ev=>{S.resTo=ev.target.value;rerender();}}}),
           h('button',{class:'btn btn-gh btn-sm',on:{click:()=>{S.resFrom=firstDayOfMonth();S.resTo=today();rerender();}}},'Este mes'),
           h('button',{class:'btn btn-gh btn-sm',on:{click:()=>{
-            const d=new Date(); d.setMonth(d.getMonth()-1);
-            S.resFrom=d.getFullYear()+'-'+(d.getMonth()+1<10?'0':'')+(d.getMonth()+1)+'-01';
-            const last=new Date(d.getFullYear(),d.getMonth()+1,0);
-            S.resTo=last.toISOString().slice(0,10); rerender();
+            const hoy=new Date(); let y=hoy.getFullYear(), m=hoy.getMonth(); // m = mes actual (0-11)
+            if(m===0){ y-=1; m=11; } else { m-=1; }
+            const p2=n=>String(n).padStart(2,'0');
+            S.resFrom=y+'-'+p2(m+1)+'-01';
+            S.resTo=y+'-'+p2(m+1)+'-'+p2(new Date(y,m+1,0).getDate()); rerender();
           }}},'Mes anterior'),
           h('button',{class:'btn btn-gh btn-sm',on:{click:()=>{
             const r=periodoRangoDe(periodoKeyDe(today()));
@@ -10241,7 +10269,7 @@ async function llamarGeminiConRespaldo(modelo,apiKey,body,ms){
   const una=m=>fetchConTiempo(urlDe(m),{method:'POST',headers:{'Content-Type':'application/json'},body},ms||25000);
   let res=await conReintentoGemini(()=>una(modelo));
   if(res.ok||!(res.status>=500||res.status===429)) return res;
-  for(const m2 of GEMINI_RESPALDOS){
+  for(const m2 of GEMINI_RESPALDOS.slice(0,2)){ // máx. 3 modelos por clic (el principal + 2)
     if(m2===modelo) continue;
     let r2; try{ r2=await una(m2); }catch(ex){ continue; }
     if(r2.ok) return r2;
@@ -10251,7 +10279,7 @@ async function llamarGeminiConRespaldo(modelo,apiKey,body,ms){
 }
 async function conReintentoGemini(fetchFn){
   let res=await fetchFn();
-  const esperas=[1500,4000];
+  const esperas=[]; // sin reintentos ni esperas automáticas: si falla, lo decide el usuario
   for(let intento=0; intento<esperas.length; intento++){
     if(res.ok) break;
     if(res.status>=500||res.status===429){
@@ -10308,7 +10336,7 @@ sendIAMsg._core = async function(userMsg){
           // borramos (sigue siendo bueno), solo avisamos de que está saturado.
           // Se prueban otros modelos Gemini antes de rendirse
           let _ok=null;
-          for(const m2 of GEMINI_RESPALDOS){
+          for(const m2 of GEMINI_RESPALDOS.slice(0,2)){
             if(m2===modelo) continue;
             let r2; try{ r2=await probar(m2); }catch(ex){ continue; }
             if(r2.ok){ _ok=r2; break; }
@@ -10656,9 +10684,10 @@ async function procesarComparativaEmpresa(file, mesKey){
     }
   }catch(e){
     compEmpresa.procesando=false;
-    showAlert('Error al leer el documento: '+e.message,'err');
+    showAlert('Error al leer el documento: '+String(e.message).slice(0,160),'err');
     console.error(e);
     rerender();
+    gemBanner(e,()=>procesarComparativaEmpresa(file,mesKey));
   }
 }
 
@@ -11099,6 +11128,7 @@ function compararNominaConApp(mesKey, extracted){
   if(app.viajes>0) lineas.push('ℹ️ Viajes/km registrados en la app: '+app.viajes.toFixed(2)+'€ ('+app.km.toFixed(0)+' km)');
   if(app.sueldoBase>0) lineas.push('ℹ️ Sueldo Base (fijo, editable en esta pestaña): '+app.sueldoBase.toFixed(2)+'€');
   if(app.guardia>0) lineas.push('ℹ️ Guardia (fija, editable en esta pestaña): '+app.guardia.toFixed(2)+'€');
+  if(app.atrasos) lineas.push('ℹ️ Atrasos del mes anterior incluidos en el total de la app: '+app.atrasos.toFixed(2)+'€ ('+getAtrasos(mesKey).map(a=>(a.concepto||'Atraso')+' '+(+a.importe||0).toFixed(2)+'€').join(', ')+')');
   const totalApp=totalPeriodo(app);
 
   // ── Pacto: la suma de TODOS los conceptos "fijos" de la nómina (Sueldo
@@ -11206,30 +11236,53 @@ async function geminiModelosVigentes(geminiKey){
     return nombres;
   }catch(e){ return []; }
 }
+// Cada clic prueba COMO MÁXIMO 3 modelos, una sola vez cada uno, sin esperas ni vueltas.
+// Si fallan los 3, se lanza un error con el código de cada modelo y el usuario decide si
+// pulsa "Probar 3 modelos más" (window._gemDesde marca por dónde seguir).
 async function geminiGenerateJSON(geminiKey, modelo, contents, generationConfigBase){
-  let ultimo=null; const probados=[];
   const vigentes=await geminiModelosVigentes(geminiKey);
   const lista=[];
   [modelo,...GEMINI_RESPALDOS,...vigentes].forEach(m=>{ if(m&&!/^gemini-(1\.|2\.)/.test(m)&&lista.indexOf(m)<0) lista.push(m); }); // los 1.x/2.x ya están retirados
+  const desde=Math.max(0,+window._gemDesde||0); window._gemDesde=0;
+  const tanda=lista.slice(desde,desde+3);
   const dignoDeSiguiente=e=>/saturados|Error Gemini (5\d\d|429|404|400)/.test(String(e&&e.message));
-  // Hasta 2 vueltas: si Google esta saturado, se espera unos segundos y se vuelve a probar toda la lista.
-  for(let vuelta=0;vuelta<3;vuelta++){
-    let todoSaturado=true;
-    for(const m of lista.slice(0,12)){
-      probados.push(m);
-      try{ return await _geminiGenerateJSON1(geminiKey,m,contents,generationConfigBase,!(vuelta===0&&m===lista[0])); }
-      catch(e){
-        probados[probados.length-1]=m+':'+((String(e&&e.message).match(/Error Gemini (\d+)/)||[])[1]||(/saturados/.test(String(e&&e.message))?'503':'?'));
-        if(!ultimo||!/saturados/.test(String(ultimo.message))||/saturados/.test(String(e.message))) ultimo=e;
-        if(!/saturados|Error Gemini (5\d\d|429)/.test(String(e&&e.message))) todoSaturado=false;
-        if(!dignoDeSiguiente(e)) throw e;
-      }
+  const detalle=[]; let cupo=false;
+  for(const m of tanda){
+    try{ const r=await _geminiGenerateJSON1(geminiKey,m,contents,generationConfigBase,true); window._gemFallo=null; return r; }
+    catch(e){
+      const code=(String(e&&e.message).match(/Error Gemini (\d+)/)||[])[1]||(/saturados/.test(String(e&&e.message))?'503':'?');
+      detalle.push(m+': '+code);
+      if(code==='429') cupo=true;
+      if(!dignoDeSiguiente(e)) throw e;
     }
-    if(!todoSaturado) break;
-    if(vuelta<2) await new Promise(r=>setTimeout(r,vuelta===0?8000:20000));
   }
-  try{ ultimo.message+=' [modelos probados: '+probados.filter((m,i,a)=>a.indexOf(m)===i).join(', ')+']'; }catch(e){}
-  throw ultimo;
+  const hayMas=lista.length>desde+3;
+  const err=new Error(tanda.length?('La IA no ha podido leerlo. Modelos probados → '+detalle.join(' · ')+(cupo?'. El cupo gratuito de Gemini se ha agotado: se renueva sobre las 9:00 (hora de Madrid).':'.')):'No quedan más modelos que probar.');
+  err.geminiFallo={desde,proximo:desde+3,hayMas,cupo,detalle,total:lista.length};
+  window._gemFallo=err.geminiFallo;
+  throw err;
+}
+// Ventana de aviso con el error de cada modelo y el botón "Probar 3 modelos más".
+function gemBanner(e,reintentar){
+  try{
+    const f=e&&e.geminiFallo; if(!f) return;
+    const old=document.getElementById('gem-banner'); if(old) old.remove();
+    const d=document.createElement('div'); d.id='gem-banner';
+    d.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:100001;background:#fff;color:#1e293b;border:2px solid #dc2626;border-radius:12px;padding:12px 14px;width:min(520px,94vw);box-shadow:0 8px 30px rgba(0,0,0,.35);font-size:13px';
+    const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    d.innerHTML='<div style="font-weight:800;margin-bottom:6px">⚠️ La IA no ha podido leerlo</div>'
+      +'<div style="font-size:12px;margin-bottom:6px">Modelos probados en este intento:</div>'
+      +'<div style="font-size:12px;background:#f1f5f9;border-radius:8px;padding:6px 8px;margin-bottom:6px">'+f.detalle.map(esc).join('<br>')+'</div>'
+      +(f.cupo?'<div style="font-size:12px;color:#b91c1c;font-weight:700;margin-bottom:6px">Cupo gratuito de hoy agotado: se renueva sobre las 9:00 (hora de Madrid).</div>':'')
+      +'<div style="font-size:12px;margin-bottom:8px">Lo que subiste queda guardado. No se reintenta nada solo.</div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">'
+      +(f.hayMas&&reintentar?'<button id="gem-mas" style="background:#2563eb;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer">Probar 3 modelos más</button>':'')
+      +'<button id="gem-x" style="background:#e2e8f0;border:none;border-radius:8px;padding:8px 12px;cursor:pointer">Cerrar</button></div>';
+    document.body.appendChild(d);
+    document.getElementById('gem-x').onclick=()=>d.remove();
+    const mas=document.getElementById('gem-mas');
+    if(mas) mas.onclick=()=>{ d.remove(); window._gemDesde=f.proximo; try{ reintentar(); }catch(x){ console.error(x); } };
+  }catch(x){ console.error(x); }
 }
 async function _geminiGenerateJSON1(geminiKey, modelo, contents, generationConfigBase, rapido){
   async function llamar(conThinking){
@@ -11246,7 +11299,7 @@ async function _geminiGenerateJSON1(geminiKey, modelo, contents, generationConfi
   // Espera creciente entre reintentos (1.5s, luego 4s) para los fallos temporales
   // de Google (sobrecarga del modelo, error 503/500/429), que suelen resolverse solos
   // en pocos segundos. En total se intenta hasta 3 veces antes de rendirse.
-  const esperas=rapido?[]:[1500,4000];
+  const esperas=[]; // sin reintentos automáticos
   for(let intento=0; intento<=esperas.length; intento++){
     if(res.ok) break;
     err=await res.text();
@@ -11380,9 +11433,10 @@ async function subirNomina(file, mesSeleccionado){
       const idP=await dbPut(ST.payslips, pendiente);
       S.payslips.push({...pendiente,id:idP});
       nominaMesActual=mesSeleccionado;
-      showAlert('💾 Nómina GUARDADA, pero la IA no ha podido leerla ahora ('+String(eIA&&eIA.message||'error').slice(0,90)+'). Pulsa el botón 🔄 de la nómina más tarde para que la lea.','err');
+      showAlert('💾 Nómina GUARDADA, pero la IA no ha podido leerla ahora. Pulsa el botón 🔄 de la nómina cuando quieras que la lea.','err');
       console.error(eIA);
       rerender();
+      gemBanner(eIA,()=>recalcularNomina({...pendiente,id:idP}));
       return;
     }
 
@@ -11472,8 +11526,9 @@ async function recalcularNomina(p){
     showAlert('✅ Nómina recalculada');
     rerender();
   }catch(e){
-    showAlert('Error al recalcular: '+e.message,'err');
+    showAlert('Error al recalcular: '+String(e.message).slice(0,160),'err');
     console.error(e);
+    gemBanner(e,()=>recalcularNomina(p));
   }
 }
 
@@ -11511,6 +11566,7 @@ function resumenTotalesTexto(mesKey, app){
     +'Transporte: '+eur(app.transporte)+'\n'
     +'Viajes/km ('+app.km.toFixed(0)+' km): '+eur(app.viajes)+'\n';
   if(app.otrosConceptos) t+='Otros conceptos: '+eur(app.otrosConceptos)+'\n';
+  if(app.atrasos){ t+='Atrasos del mes anterior: '+eur(app.atrasos)+'\n'; getAtrasos(mesKey).forEach(a=>{ t+='   · '+(a.concepto||'Atraso')+': '+eur(+a.importe||0)+'\n'; }); }
   t+='\nIMPORTE TOTAL: '+eur(totalPeriodo(app))+'\n\n'+app.dias+' jornada(s) registradas en este periodo';
   return t;
 }
@@ -11590,6 +11646,7 @@ async function compartirNominaComoImagen(mesKey, app){
     if(app.transporte) html+=row('Transporte',eur(app.transporte));
     if(app.viajes) html+=row('Viajes ('+app.km.toFixed(0)+' km)',eur(app.viajes));
     if(app.otrosConceptos) html+=row('Otros conceptos',eur(app.otrosConceptos));
+    if(app.atrasos) html+=row('Atrasos del mes anterior',eur(app.atrasos));
     html+='<div style="background:linear-gradient(135deg,#0f172a,#1e293b);border-radius:10px;padding:12px 16px;margin-top:14px;display:flex;justify-content:space-between;align-items:center">'
       +'<div><div style="color:rgba(255,255,255,.6);font-size:10px;letter-spacing:.1em">TOTAL NÓMINA</div>'
       +'<div style="color:#475569;font-size:10px;margin-top:2px">'+app.dias+' jornada(s)</div></div>'
@@ -12306,7 +12363,7 @@ function renderRepartoEmpresaCard(mesKey, app, payslipsDelMes){
   const fijos=hist.clasif.filter(c=>c.tipo==='fijo'), vars=hist.clasif.filter(c=>c.tipo!=='fijo');
   const sumF=hist.sumaFija, sumV=hist.sumaVariable, ret=hist.retTotal, neto=hist.netoEmp;
   const horasTP=(app.importeExtra||0)+(app.importeNocturnas||0)+(app.importeFestivas||0);
-  const dietasTP=app.dieta||0, viajesTP=(app.transporte||0)+(app.viajes||0), otrosTP=app.otrosConceptos||0;
+  const dietasTP=app.dieta||0, viajesTP=(app.transporte||0)+(app.viajes||0), otrosTP=(app.otrosConceptos||0)+(app.atrasos||0);
   const totTP=Math.round((horasTP+dietasTP+viajesTP+otrosTP)*100)/100;
   const fmtP=v=>v==null?'—':(String(Math.round(v*10)/10).replace('.',',')+' %');
   const fila=(a,b,fuerte,color)=>h('div',{style:{display:'flex',justifyContent:'space-between',gap:'.5rem',padding:'.22rem 0',borderBottom:'1px solid #e2e8f0',fontSize:fuerte?'.86rem':'.78rem',fontWeight:fuerte?800:500,color:color||T0}},h('span',{},a),h('span',{style:{whiteSpace:'nowrap',fontWeight:700}},b));
@@ -12329,7 +12386,7 @@ function renderRepartoEmpresaCard(mesKey, app, payslipsDelMes){
     fila('Líquido real menos los '+eur(pact)+' pactados',(netoSobrePacto>=0?'+':'−')+eur(Math.abs(netoSobrePacto)),true,netoSobrePacto>=0?'#15803d':'#b91c1c'));
   const B=bloque('②','#f97316','Tus extras de este ciclo según TimerPro (lo que has fichado)',
     fila('Horas extra / nocturnas / festivas',eur(horasTP)),fila('Dietas',eur(dietasTP)),fila('Viajes y transporte',eur(viajesTP)),
-    otrosTP?fila('Otros conceptos',eur(otrosTP)):null,fila('Total de extras',eur(totTP),true));
+    otrosTP?fila(app.atrasos?'Otros conceptos y atrasos del mes anterior':'Otros conceptos',eur(otrosTP)):null,fila('Total de extras',eur(totTP),true));
   const C=bloque('③','#16a34a','Cómo los paga la empresa en la nómina',
     ...(vars.length?vars.map(c=>fila(c.concepto||'(sin nombre)',eur(c.importe))):[h('div',{style:{fontSize:'.76rem',color:'var(--ink3)'}},'No hay líneas variables en esta nómina.')]),
     fila('Suma de las líneas variables',eur(sumV),true),
@@ -12949,6 +13006,8 @@ function buildNominaOficialHtml(mesKey, app){
   if(app.horasNocturnas) devengosRows+=row('Horas nocturnas',fmtH(app.horasNocturnas),eur(app.importeNocturnas));
   if(app.horasFestivas) devengosRows+=row('Horas festivas',fmtH(app.horasFestivas),eur(app.importeFestivas));
   if(app.otrosConceptos) devengosRows+=row('Otros conceptos','—',eur(app.otrosConceptos));
+  if(app.atrasosSujeto) devengosRows+=row('Atrasos del mes anterior (con retención)','—',eur(app.atrasosSujeto));
+  if(app.atrasosExento) devengosRows+=row('Atrasos del mes anterior (no cotizable)','—',eur(app.atrasosExento));
   if(app.dieta) devengosRows+=row('Dietas (no cotizable)','—',eur(app.dieta));
   if(app.transporte) devengosRows+=row('Plus transporte (no cotizable)','—',eur(app.transporte));
   if(app.viajes) devengosRows+=row('Viajes ('+app.km.toFixed(0)+' km, no cotizable)','—',eur(app.viajes));
@@ -13275,7 +13334,23 @@ function renderNominas(){
         h('div',{},'Horas festivas: '+fmtH(app.horasFestivas)),
         h('div',{},'Dietas: '+eur(app.dieta)),
         h('div',{},'Transporte: '+eur(app.transporte)),
-        h('div',{},'Viajes ('+app.km.toFixed(0)+' km): '+eur(app.viajes))
+        h('div',{},'Viajes ('+app.km.toFixed(0)+' km): '+eur(app.viajes)),
+        h('div',{},'Atrasos del mes anterior: '+eur(app.atrasos||0))
+      ),
+      h('div',{style:{marginTop:'.6rem',borderTop:'1px dashed var(--brd)',paddingTop:'.5rem'}},
+        h('div',{style:{fontSize:'.78rem',fontWeight:800,marginBottom:'.3rem'}},'↩️ Atrasos del mes anterior (se suman a este ciclo)'),
+        ...getAtrasos(mesKey).map((a,i)=>h('div',{style:{display:'grid',gridTemplateColumns:'1fr 5.5rem 7rem auto',gap:'.3rem',marginBottom:'.3rem',alignItems:'center'}},
+          h('input',{type:'text',value:a.concepto||'',placeholder:'Concepto (ej. dieta octubre)',style:{minWidth:0},
+            on:{change:ev=>{ const l=getAtrasos(mesKey).map(x=>({...x})); l[i].concepto=ev.target.value; saveAtrasos(mesKey,l); rerender(); }}}),
+          h('input',{type:'number',step:'0.01',value:a.importe||'',placeholder:'0.00',style:{minWidth:0,fontWeight:700},
+            on:{change:ev=>{ const l=getAtrasos(mesKey).map(x=>({...x})); l[i].importe=parseFloat(ev.target.value)||0; saveAtrasos(mesKey,l); rerender(); }}}),
+          h('select',{style:{minWidth:0,fontSize:'.72rem'},
+            on:{change:ev=>{ const l=getAtrasos(mesKey).map(x=>({...x})); l[i].tributa=ev.target.value==='1'; saveAtrasos(mesKey,l); rerender(); }}},
+            h('option',{value:'0',selected:!a.tributa},'Sin retención'),h('option',{value:'1',selected:!!a.tributa},'Con retención')),
+          h('button',{class:'btn btn-r btn-sm',on:{click:()=>{ const l=getAtrasos(mesKey).filter((_,k)=>k!==i); saveAtrasos(mesKey,l); rerender(); }}},'✕')
+        )),
+        h('button',{class:'btn btn-gh btn-sm',on:{click:()=>{ const l=getAtrasos(mesKey).map(x=>({...x})); l.push({id:'a'+Date.now()+Math.random().toString(36).slice(2,6),concepto:'',importe:0,tributa:false}); localStorage.setItem('tp_atrasos',JSON.stringify({...getAtrasosTodos(),[mesKey]:l})); rerender(); }}},'➕ Añadir atraso'),
+        h('div',{style:{fontSize:'.68rem',color:'var(--ink2)',marginTop:'.25rem'}},'Dietas y viajes de otros meses: "Sin retención". Gratificaciones u horas: "Con retención".')
       ),
       h('div',{style:{marginTop:'.4rem',fontWeight:800,fontSize:'1.05rem'},class:'total-grad'},
         'Importe total calculado: '+eur(totalPeriodo(app))
@@ -15200,8 +15275,9 @@ Extrae los horarios de cada tarea (ej: 10:00 → 14:00). Si ves "OT 7941581076" 
     showAlert('✅ Importados: '+nTareas+' tareas y datos de jornada');
     rerender();
   }catch(e){
-    showAlert('Error al analizar: '+e.message,'err');
+    showAlert('Error al analizar: '+String(e.message).slice(0,160),'err');
     console.error(e);
+    gemBanner(e,()=>importarDesdeImagen(file));
   }
 }
 
@@ -15743,6 +15819,7 @@ async function importJSON(file){
     const text=await file.text();
     const data=JSON.parse(text);
     if(!confirm('¿Importar datos? Se reemplazarán los actuales.'))return;
+    adoptarAtrasos(data.atrasos);
     await Promise.all(Object.values(ST).filter(s=>s!=='snapshots').map(s=>dbClear(s)));
     for(const e of(data.entries||[]))await dbPut(ST.entries,e);
     for(const t of(data.tasks||[]))await dbPut(ST.tasks,t);
@@ -17238,6 +17315,7 @@ async function gdriveSaveData(data){
     precioHoraNocturnaDefault: data.precioHoraNocturnaDefault||0,
     precioHoraFestivaDefault: data.precioHoraFestivaDefault||0,
     tarifas: data.tarifas||{},
+    atrasos: getAtrasosTodos(),
     exportedAt: new Date().toISOString()
   });
   const blob = new Blob([payload], {type:'application/json'});
@@ -18179,6 +18257,7 @@ function buildSyncData(){
     // Sueldo Base y Guardia (pestaña Tarifas): antes vivían SOLO en
     // localStorage de este aparato y nunca viajaban con la sincronización.
     tarifas: getTarifas()||{},
+    atrasos: getAtrasosTodos(),
 
     activeWorkerId, activeCompanyId,
     worker:(()=>{const w=workers.find(x=>x.id===activeWorkerId)||workers[0]||{};
@@ -18296,6 +18375,7 @@ async function importDriveData(d, verifyMode){
       if(!tLocal.guardia && d.tarifas.guardia) tLocal.guardia=d.tarifas.guardia;
       saveTarifas(tLocal);
     }
+    adoptarAtrasos(d.atrasos);
     await loadData();
     syncStatus='ok';
     lastSync=new Date().toLocaleTimeString('es-ES');
@@ -18387,6 +18467,7 @@ function _mergeCamposJornada(l,r){
   return out;
 }
 async function mergeDriveData(d){
+  adoptarAtrasos(d&&d.atrasos);
   // Fusión de verdad, sin perder nada de ningún lado:
   // - Jornadas (entries): unión por fecha; si una fecha está en ambos lados,
   //   se completan los campos y fichajes de uno con los del otro (ver
