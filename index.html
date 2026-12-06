@@ -981,8 +981,10 @@ function saveAtrasos(mesKey,lista){
 // Une los atrasos de otro dispositivo/copia con los locales (por id), sin borrar nada.
 // Atrasos como lista [[concepto,importe],...] para resúmenes/exportaciones.
 function atrasosMes(mesKey){ try{ return getAtrasos(mesKey).filter(x=>(+x.importe||0)!==0).map(x=>[x.concepto||'',+x.importe||0]); }catch(e){ return []; } }
-// Los del periodo del Resumen: solo si el rango elegido es EXACTAMENTE un ciclo 26→25.
-function atrasosPeriodoResumen(){ try{ if(S.resMode!=='range') return []; const f=S.resFrom||firstDayOfMonth(), t=S.resTo||today(); const k=periodoKeyDe(t); const rg=periodoRangoDe(k); if(rg.inicio===f&&rg.fin===t) return atrasosMes(k); }catch(e){} return []; }
+// Clave donde se guardan los atrasos del Resumen: si el rango es EXACTAMENTE un ciclo 26→25 se usa la
+// clave del ciclo (así son los mismos que en Nóminas); si es otro rango, se guardan para ese rango.
+function atrKeyResumen(){ try{ if(S.resMode!=='range') return null; const f=S.resFrom||firstDayOfMonth(), t=S.resTo||today(); const k=periodoKeyDe(t); const rg=periodoRangoDe(k); return (rg.inicio===f&&rg.fin===t)?k:('R:'+f+'_'+t); }catch(e){ return null; } }
+function atrasosPeriodoResumen(){ const k=atrKeyResumen(); return k?atrasosMes(k):[]; }
 function sumAtr(l){ return (l||[]).reduce((a,x)=>a+(+x[1]||0),0); }
 function adoptarAtrasos(remoto){
   try{
@@ -2080,7 +2082,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final62'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final63'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -8206,6 +8208,24 @@ function renderLiquidacionCard(entries){
   );
 }
 
+// Editor de atrasos del mes anterior dentro del Resumen (modo rango): concepto + importe, se queda guardado.
+function renderAtrasosResumenEditor(){
+  const key=atrKeyResumen(); if(!key) return null;
+  const guarda=l=>{ const o={...getAtrasosTodos()}; if(l.length) o[key]=l; else delete o[key]; localStorage.setItem('tp_atrasos',JSON.stringify(o)); try{ tpNubeCambio(); }catch(e){} rerender(); };
+  const lista=()=>getAtrasos(key).map(x=>({...x}));
+  return h('div',{class:'card',style:{border:'1px solid var(--brd)'}},
+    h('div',{class:'sec-title'},'↩️ Atrasos del mes anterior (se suman a este resumen)'),
+    h('div',{style:{fontSize:'.72rem',color:'var(--ink2)',marginBottom:'.4rem'}},'Pon el concepto y el importe. Se quedan guardados y salen en la liquidación, el total, el PDF, el Excel, la exportación personalizada y el A4.'),
+    ...lista().map((a,i)=>h('div',{style:{display:'grid',gridTemplateColumns:'1fr 5.5rem 7rem auto',gap:'.3rem',marginBottom:'.3rem',alignItems:'center'}},
+      h('input',{type:'text',value:a.concepto||'',placeholder:'Concepto (ej. dieta octubre)',style:{minWidth:0},on:{change:ev=>{ const l=lista(); l[i].concepto=ev.target.value; guarda(l); }}}),
+      h('input',{type:'number',step:'0.01',value:a.importe||'',placeholder:'0.00',style:{minWidth:0,fontWeight:700},on:{change:ev=>{ const l=lista(); l[i].importe=parseFloat(ev.target.value)||0; guarda(l); }}}),
+      h('select',{style:{minWidth:0,fontSize:'.72rem'},on:{change:ev=>{ const l=lista(); l[i].tributa=ev.target.value==='1'; guarda(l); }}},
+        h('option',{value:'0',selected:!a.tributa},'Sin retención'),h('option',{value:'1',selected:!!a.tributa},'Con retención')),
+      h('button',{class:'btn btn-r btn-sm',on:{click:()=>{ guarda(lista().filter((_,k)=>k!==i)); }}},'✕')
+    )),
+    h('button',{class:'btn btn-gh btn-sm',on:{click:()=>{ const l=lista(); l.push({id:'a'+Date.now()+Math.random().toString(36).slice(2,6),concepto:'',importe:0,tributa:false}); guarda(l); }}},'➕ Añadir atraso')
+  );
+}
 function renderResumen(){
   // Date range (solo se usa para el modo 'range')
   const from = S.resFrom||firstDayOfMonth();
@@ -8380,6 +8400,9 @@ function renderResumen(){
 
       // Día a día (tabla visual, estilo Parte Diario)
       renderResumenDiasTable(entries),
+
+      // Atrasos del mes anterior (editable aquí, en modo rango)
+      renderAtrasosResumenEditor(),
 
       // Liquidación (desglose cantidad × precio, estilo Parte Diario)
       renderLiquidacionCard(entries),
