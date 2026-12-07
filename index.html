@@ -2082,7 +2082,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final69'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final70'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -12153,7 +12153,22 @@ function renderResumenEmpresaCard(mesKey){
 // leía la IA y pasan por el MISMO cálculo (calcularResultadoComparativa).
 // ══════════════════════════════════════════════════════════
 function getPlantillasTodas(){ try{ const o=JSON.parse(localStorage.getItem('tp_plantilla_emp')||'null'); return (o&&typeof o==='object')?o:{}; }catch(e){ return {}; } }
-function getPlantilla(mesKey){ const p=getPlantillasTodas()[mesKey]; return {dias:(p&&p.dias&&typeof p.dias==='object')?p.dias:{}, otros:(p&&Array.isArray(p.otros))?p.otros:[]}; }
+function plPrecios(){ const T=getTarifas(); return {ext:precioPorDefectoHora('Extra'),noc:precioPorDefectoHora('Nocturna'),fes:precioPorDefectoHora('Festiva'),dieta:parseFloat(T.dieta||0),coche:parseFloat(T.transporteCoche||0),camion:parseFloat(T.transporteCamion||0)}; }
+const PL_PK={ext:'pExt',noc:'pNoc',fes:'pFes',dieta:'pDieta',coche:'pCoche',camion:'pCamion'};
+function dayHasQty(d){ return !!d&&['ext','noc','fes','dieta','coche','camion','otro'].some(k=>+d[k]>0); }
+function normDiaPl(d0){
+  const d=Object.assign({},d0);
+  if(+d.dieta>3){ // formato anterior: la dieta se guardaba como importe
+    const imp=+d.dieta; d.dieta=1;
+    if(Math.abs(imp-parseFloat(getTarifas().dieta||0))>0.004) d.pDieta=imp;
+  }
+  return d;
+}
+function getPlantilla(mesKey){
+  const p=getPlantillasTodas()[mesKey]; const src=(p&&p.dias&&typeof p.dias==='object')?p.dias:{}; const dias={};
+  Object.keys(src).forEach(f=>{ dias[f]=normDiaPl(src[f]); });
+  return {dias, otros:(p&&Array.isArray(p.otros))?p.otros:[]};
+}
 function savePlantilla(mesKey,p){
   const o=getPlantillasTodas();
   if(!Object.keys(p.dias||{}).length && !(p.otros||[]).length) delete o[mesKey]; else o[mesKey]=p;
@@ -12174,27 +12189,25 @@ function adoptarPlantillas(remoto){
     localStorage.setItem('tp_plantilla_emp',JSON.stringify(o));
   }catch(e){}
 }
-function plantillaTieneDatos(mesKey){ const p=getPlantilla(mesKey); return Object.keys(p.dias).length>0 || p.otros.some(x=>(+x.importe||0)!==0); }
+function plantillaTieneDatos(mesKey){ const p=getPlantilla(mesKey); return Object.values(p.dias).some(dayHasQty) || p.otros.some(x=>(+x.importe||0)!==0); }
 function itemsDePlantilla(mesKey){
-  const T=getTarifas(), P=getPlantilla(mesKey);
+  const P=getPlantilla(mesKey), B=plPrecios();
   const r2=v=>Math.round(v*100)/100;
-  const pE=precioPorDefectoHora('Extra'), pN=precioPorDefectoHora('Nocturna'), pF=precioPorDefectoHora('Festiva');
-  const pCo=parseFloat(T.transporteCoche||0), pCa=parseFloat(T.transporteCamion||0);
+  const defs=[['ext','horaExtra','Horas extra'],['noc','horaNocturna','Horas nocturnas'],['fes','horaFestiva','Horas festivas'],['dieta','dieta','Dieta'],['coche','viajeCoche','Viaje coche'],['camion','viajeCamion','Viaje camión']];
   const items=[];
   Object.keys(P.dias).sort().forEach(f=>{
     const d=P.dias[f]||{};
-    if(+d.ext>0) items.push({fecha:f,tipo:'horaExtra',concepto:'Horas extra',unidades:+d.ext,importe:r2(d.ext*pE)});
-    if(+d.noc>0) items.push({fecha:f,tipo:'horaNocturna',concepto:'Horas nocturnas',unidades:+d.noc,importe:r2(d.noc*pN)});
-    if(+d.fes>0) items.push({fecha:f,tipo:'horaFestiva',concepto:'Horas festivas',unidades:+d.fes,importe:r2(d.fes*pF)});
-    if(+d.dieta>0) items.push({fecha:f,tipo:'dieta',concepto:'Dieta',unidades:1,importe:r2(+d.dieta)});
-    if(+d.coche) items.push({fecha:f,tipo:'viajeCoche',concepto:'Viaje coche',unidades:1,importe:r2(pCo)});
-    if(+d.camion) items.push({fecha:f,tipo:'viajeCamion',concepto:'Viaje camión',unidades:1,importe:r2(pCa)});
+    defs.forEach(([k,tipo,lb])=>{
+      const q=+d[k]; if(!(q>0)) return;
+      const o=+d[PL_PK[k]]; const pr=o>0?o:B[k];
+      items.push({fecha:f,tipo,concepto:lb,unidades:q,importe:r2(q*pr),precioMod:o>0,precio:pr});
+    });
     if(+d.otro>0) items.push({fecha:f,tipo:'otros',concepto:'Otro',unidades:1,importe:r2(+d.otro)});
   });
   return items;
 }
 function docDePlantilla(mesKey){
-  if(!Object.keys(getPlantilla(mesKey).dias).length) return null;
+  if(!Object.values(getPlantilla(mesKey).dias).some(dayHasQty)) return null;
   return {mes:mesKey,fileName:'Plantilla manual',items:itemsDePlantilla(mesKey),uploadedAt:''};
 }
 function resultadoDePlantilla(mesKey){
@@ -12227,15 +12240,16 @@ function htmlComparativaOtros(r){
 function plantillaTotales(mesKey){
   const P=getPlantilla(mesKey); const items=itemsDePlantilla(mesKey);
   const t=Math.round(items.reduce((a,i)=>a+i.importe,0)*100)/100;
-  return {t,dias:Object.keys(P.dias).length};
+  return {t,dias:Object.values(P.dias).filter(dayHasQty).length};
 }
+function plTotalDia(mesKey,fecha){ return Math.round(itemsDePlantilla(mesKey).filter(i=>i.fecha===fecha).reduce((a,i)=>a+i.importe,0)*100)/100; }
 function plSet(mesKey,fecha,campo,valor){
   const P=getPlantilla(mesKey); const d=P.dias[fecha]||{};
   let v=parseFloat(String(valor).replace(',','.')); if(!isFinite(v)||v<0) v=0;
-  if(campo==='coche'||campo==='camion') v=v?1:0;
   d[campo]=v;
-  const vacio=['ext','noc','fes','dieta','coche','camion','otro'].every(k=>!(+d[k]>0));
-  if(vacio) delete P.dias[fecha]; else P.dias[fecha]=d;
+  if(PL_PK[campo]&&v===0) delete d[PL_PK[campo]]; // si quitas la cantidad, ese día vuelve al precio de Tarifas
+  const sinNada=!dayHasQty(d)&&!Object.values(PL_PK).some(k=>+d[k]>0);
+  if(sinNada) delete P.dias[fecha]; else P.dias[fecha]=d;
   savePlantilla(mesKey,P);
   compEmpresa.resultado=null;
   const inf=document.getElementById('pl-informe'); if(inf) inf.replaceChildren();
@@ -12243,7 +12257,14 @@ function plSet(mesKey,fecha,campo,valor){
 }
 function plRefrescarDia(mesKey,fecha){
   const P=getPlantilla(mesKey); const d=P.dias[fecha];
-  const c=document.getElementById('pl-d-'+fecha); if(c) c.style.background=d?'rgba(34,197,94,.12)':'transparent';
+  const c=document.getElementById('pl-d-'+fecha);
+  if(c){
+    c.style.background=dayHasQty(d)?'rgba(34,197,94,.12)':'transparent';
+    c.querySelectorAll('input[data-pk]').forEach(i=>{ const v=d&&+d[i.getAttribute('data-pk')]; i.value=v>0?String(v):''; i.style.borderColor=v>0?'#ea580c':'var(--brd)'; i.style.background=v>0?'#fff7ed':'var(--surf)'; });
+    c.querySelectorAll('input[data-qk]').forEach(i=>{ const v=d&&+d[i.getAttribute('data-qk')]; if(document.activeElement!==i) i.value=v>0?String(v):''; });
+    c.querySelectorAll('button[data-tk]').forEach(b=>{ const on=d&&+d[b.getAttribute('data-tk')]>0; b.className='btn btn-sm '+(on?'btn-g':'btn-gh'); });
+  }
+  const tdia=document.getElementById('pl-t-'+fecha); if(tdia){ const t=plTotalDia(mesKey,fecha); tdia.textContent=t>0?eur(t):''; }
   const tt=plantillaTotales(mesKey); const el=document.getElementById('pl-tot');
   if(el) el.textContent='Empresa: '+eur(tt.t)+' · '+tt.dias+' día(s) con datos';
 }
@@ -12269,22 +12290,29 @@ function plantillaFilas(mesKey){
   const filas=dias.map(f=>{
     const d=P.dias[f]||{}, it=por[f]||[];
     const imp=t=>r2(it.filter(x=>x.tipo===t).reduce((a,x)=>a+x.importe,0));
-    return {fecha:f,ext:+d.ext||0,noc:+d.noc||0,fes:+d.fes||0,dieta:+d.dieta||0,coche:imp('viajeCoche'),camion:imp('viajeCamion'),otro:+d.otro||0,total:r2(it.reduce((a,x)=>a+x.importe,0))};
+    const mod=t=>it.some(x=>x.tipo===t&&x.precioMod);
+    const modTxt=it.filter(x=>x.precioMod).map(x=>x.concepto+' a '+x.precio.toFixed(2).replace('.',',')+'€').join('; ');
+    return {fecha:f,ext:+d.ext||0,noc:+d.noc||0,fes:+d.fes||0,dieta:imp('dieta'),coche:imp('viajeCoche'),camion:imp('viajeCamion'),otro:+d.otro||0,total:r2(it.reduce((a,x)=>a+x.importe,0)),
+      mod:{ext:mod('horaExtra'),noc:mod('horaNocturna'),fes:mod('horaFestiva'),dieta:mod('dieta'),coche:mod('viajeCoche'),camion:mod('viajeCamion')},modTxt};
   });
   const otros=P.otros.filter(x=>(+x.importe||0)!==0||String(x.concepto||'').trim());
   const totalDias=r2(filas.reduce((a,x)=>a+x.total,0)), totalOtros=r2(otros.reduce((a,x)=>a+(+x.importe||0),0));
   return {rg,filas,otros,totalDias,totalOtros};
 }
 function htmlPlantillaCuerpo(mesKey){
-  const D=plantillaFilas(mesKey), e=v=>(v||0).toFixed(2).replace('.',',')+'€', n=v=>v?String(v).replace('.',','):'', esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const D=plantillaFilas(mesKey), e=v=>(v||0).toFixed(2).replace('.',',')+'€', n=(v,m)=>v?(String(v).replace('.',',')+(m?'*':'')):'', a=(v,m)=>v?(e(v)+(m?'*':'')):'', esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const hayMod=D.filas.some(x=>x.modTxt);
   let h='<table style="width:100%;border-collapse:collapse;font-family:Arial,sans-serif;font-size:10.5px">';
   h+='<tr style="background:#1e293b;color:#fff"><th style="padding:4px 5px;text-align:left">Día</th><th style="padding:4px 3px">Extra h</th><th style="padding:4px 3px">Noct. h</th><th style="padding:4px 3px">Fest. h</th><th style="padding:4px 3px">Dieta</th><th style="padding:4px 3px">Coche</th><th style="padding:4px 3px">Camión</th><th style="padding:4px 3px">Otro</th><th style="padding:4px 5px;text-align:right">Total</th></tr>';
   D.filas.forEach((x,i)=>{
     const tiene=x.total>0||x.ext||x.noc||x.fes;
     h+='<tr style="background:'+(tiene?'#dcfce7':(i%2?'#f1f5f9':'#fff'))+';border-bottom:1px solid #e2e8f0"><td style="padding:3px 5px;font-weight:700;white-space:nowrap">'+x.fecha.slice(8)+'/'+x.fecha.slice(5,7)+' '+cap(wday(x.fecha)).slice(0,3)+'</td>'
-     +'<td style="text-align:center">'+n(x.ext)+'</td><td style="text-align:center">'+n(x.noc)+'</td><td style="text-align:center">'+n(x.fes)+'</td><td style="text-align:center">'+(x.dieta?e(x.dieta):'')+'</td><td style="text-align:center">'+(x.coche?e(x.coche):'')+'</td><td style="text-align:center">'+(x.camion?e(x.camion):'')+'</td><td style="text-align:center">'+(x.otro?e(x.otro):'')+'</td><td style="padding:3px 5px;text-align:right;font-weight:700">'+(x.total?e(x.total):'')+'</td></tr>';
+     +'<td style="text-align:center">'+n(x.ext,x.mod.ext)+'</td><td style="text-align:center">'+n(x.noc,x.mod.noc)+'</td><td style="text-align:center">'+n(x.fes,x.mod.fes)+'</td><td style="text-align:center">'+a(x.dieta,x.mod.dieta)+'</td><td style="text-align:center">'+a(x.coche,x.mod.coche)+'</td><td style="text-align:center">'+a(x.camion,x.mod.camion)+'</td><td style="text-align:center">'+a(x.otro,false)+'</td><td style="padding:3px 5px;text-align:right;font-weight:700">'+(x.total?e(x.total):'')+'</td></tr>';
   });
   h+='<tr style="background:#f0fdf4"><td colspan="8" style="padding:5px;font-weight:800">TOTAL DÍAS</td><td style="padding:5px;text-align:right;font-weight:800">'+e(D.totalDias)+'</td></tr></table>';
+  if(hayMod){
+    h+='<div style="margin-top:6px;font-family:Arial,sans-serif;font-size:10px;color:#9a3412"><b>* Precio distinto al de Tarifas ese día:</b> '+D.filas.filter(x=>x.modTxt).map(x=>x.fecha.slice(8)+'/'+x.fecha.slice(5,7)+' '+esc(x.modTxt)).join(' · ')+'</div>';
+  }
   if(D.otros.length){
     h+='<div style="font-weight:800;margin:10px 0 3px;font-family:Arial,sans-serif;font-size:11px">Otros conceptos</div><table style="width:100%;border-collapse:collapse;font-family:Arial,sans-serif;font-size:10.5px">';
     D.otros.forEach(x=>{ h+='<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:3px 5px">'+esc(x.concepto||'Sin concepto')+'</td><td style="padding:3px 5px;text-align:right">'+e(+x.importe||0)+'</td></tr>'; });
@@ -12308,9 +12336,10 @@ function plTexto(mesKey){
   const D=plantillaFilas(mesKey), e=v=>(v||0).toFixed(2).replace('.',',')+'€';
   const L=['📋 DATOS DE LA EMPRESA — '+periodoLabel(mesKey),dlbl(D.rg.inicio)+' – '+dlbl(D.rg.fin),'─────────────────────────'];
   D.filas.filter(x=>x.total>0).forEach(x=>{
-    const p=[]; if(x.ext) p.push('extra '+x.ext+'h'); if(x.noc) p.push('noct. '+x.noc+'h'); if(x.fes) p.push('fest. '+x.fes+'h'); if(x.dieta) p.push('dieta '+e(x.dieta)); if(x.coche) p.push('coche'); if(x.camion) p.push('camión'); if(x.otro) p.push('otro '+e(x.otro));
+    const p=[]; if(x.ext) p.push('extra '+x.ext+'h'+(x.mod.ext?'*':'')); if(x.noc) p.push('noct. '+x.noc+'h'+(x.mod.noc?'*':'')); if(x.fes) p.push('fest. '+x.fes+'h'+(x.mod.fes?'*':'')); if(x.dieta) p.push('dieta '+e(x.dieta)+(x.mod.dieta?'*':'')); if(x.coche) p.push('coche '+e(x.coche)+(x.mod.coche?'*':'')); if(x.camion) p.push('camión '+e(x.camion)+(x.mod.camion?'*':'')); if(x.otro) p.push('otro '+e(x.otro));
     L.push(x.fecha.slice(8)+'/'+x.fecha.slice(5,7)+' '+cap(wday(x.fecha)).slice(0,3)+': '+p.join(', ')+'  = '+e(x.total));
   });
+  if(D.filas.some(x=>x.modTxt)) L.push('* precio distinto al de Tarifas ese día');
   L.push('─────────────────────────','TOTAL DÍAS: '+e(D.totalDias));
   if(D.otros.length){ L.push('OTROS CONCEPTOS'); D.otros.forEach(x=>L.push('  '+(x.concepto||'Sin concepto')+': '+e(+x.importe||0))); L.push('TOTAL OTROS: '+e(D.totalOtros)); }
   L.push('TOTAL EMPRESA: '+e(D.totalDias+D.totalOtros));
@@ -12330,8 +12359,8 @@ function plExcel(mesKey){
   try{
     if(!window.XLSX){ showAlert('Cargando librería Excel...','err'); setTimeout(()=>plExcel(mesKey),2000); return; }
     const D=plantillaFilas(mesKey);
-    const rows=[['TIMERPRO - DATOS DE LA EMPRESA'],['Periodo:',periodoLabel(mesKey)],[],['Fecha','Día','Extra h','Noct. h','Fest. h','Dieta €','Viaje coche €','Viaje camión €','Otro €','Total €']];
-    D.filas.forEach(x=>rows.push([x.fecha,cap(wday(x.fecha)),x.ext||'',x.noc||'',x.fes||'',x.dieta||'',x.coche||'',x.camion||'',x.otro||'',x.total||'']));
+    const rows=[['TIMERPRO - DATOS DE LA EMPRESA'],['Periodo:',periodoLabel(mesKey)],[],['Fecha','Día','Extra h','Noct. h','Fest. h','Dieta €','Viaje coche €','Viaje camión €','Otro €','Total €','Precio distinto al de Tarifas']];
+    D.filas.forEach(x=>rows.push([x.fecha,cap(wday(x.fecha)),x.ext||'',x.noc||'',x.fes||'',x.dieta||'',x.coche||'',x.camion||'',x.otro||'',x.total||'',x.modTxt||'']));
     rows.push([],['TOTAL DÍAS','','','','','','','','',D.totalDias]);
     if(D.otros.length){ rows.push([],['Otros conceptos']); D.otros.forEach(x=>rows.push([x.concepto||'Sin concepto','','','','','','','','',+x.importe||0])); rows.push(['TOTAL OTROS','','','','','','','','',D.totalOtros]); }
     rows.push([],['TOTAL EMPRESA','','','','','','','','',Math.round((D.totalDias+D.totalOtros)*100)/100]);
@@ -12364,36 +12393,28 @@ function excelComparativa(){
 }
 
 function renderPlantillaEmpresa(mesKey){
-  const rg=periodoRangoDe(mesKey), P=getPlantilla(mesKey), T=getTarifas();
+  const rg=periodoRangoDe(mesKey), P=getPlantilla(mesKey);
   const dias=dateRangeArray(rg.inicio,rg.fin);
-  const pDieta=parseFloat(T.dieta||0);
+  const B=plPrecios();
   const tt=plantillaTotales(mesKey);
-  const num=(fecha,campo,etq,ph)=>{
-    const d=P.dias[fecha]||{};
-    return h('label',{style:{display:'flex',flexDirection:'column',fontSize:'.62rem',color:'var(--ink3)',gap:'.1rem'}},etq,
-      h('input',{type:'number',inputmode:'decimal',step:campo==='dieta'||campo==='otro'?'0.01':'0.5',min:'0',placeholder:ph||'',value:d[campo]?String(d[campo]):'',
-        style:{width:'100%',minWidth:0,padding:'.35rem .25rem',fontSize:'.85rem',border:'1px solid var(--brd)',borderRadius:'8px',background:'var(--surf)',color:'var(--ink)'},
-        on:{change:ev=>plSet(mesKey,fecha,campo,ev.target.value)}}));
-  };
-  const tog=(fecha,campo,etq)=>{
-    const d=P.dias[fecha]||{};
-    const b=h('button',{type:'button',class:'btn btn-sm '+(d[campo]?'btn-g':'btn-gh'),style:{flex:1,padding:'.35rem .2rem',fontSize:'.78rem'},
-      on:{click:()=>{ const on=!(getPlantilla(mesKey).dias[fecha]||{})[campo]; plSet(mesKey,fecha,campo,on?1:0); b.className='btn btn-sm '+(on?'btn-g':'btn-gh'); }}},etq);
-    return b;
-  };
-  const dietaBtn=fecha=>h('button',{type:'button',class:'btn btn-gh btn-sm',style:{padding:'.2rem .4rem',fontSize:'.68rem'},title:'Poner la dieta de tarifas',
-    on:{click:()=>{ const inp=document.querySelector('#pl-d-'+fecha+' input[data-c="dieta"]'); if(inp){ inp.value=String(pDieta); } plSet(mesKey,fecha,'dieta',pDieta); }}},'dieta '+eur(pDieta));
+  const inpSt=(mod)=>({width:'100%',minWidth:0,padding:'.35rem .25rem',fontSize:'.85rem',border:'1px solid '+(mod?'#ea580c':'var(--brd)'),borderRadius:'8px',background:mod?'#fff7ed':'var(--surf)',color:'var(--ink)'});
+  const precio=(fecha,k)=>{ const d=P.dias[fecha]||{}; const v=+d[PL_PK[k]]; const i=h('input',{type:'number',inputmode:'decimal',step:'0.01',min:'0',placeholder:String(B[k]),value:v>0?String(v):'',title:'Precio solo para este día (vacío = precio de Tarifas: '+B[k]+' €)',style:inpSt(v>0),on:{change:ev=>plSet(mesKey,fecha,PL_PK[k],ev.target.value)}}); i.setAttribute('data-pk',PL_PK[k]); return i; };
+  const cant=(fecha,k)=>{ const d=P.dias[fecha]||{}; const v=+d[k]; const i=h('input',{type:'number',inputmode:'decimal',step:'0.5',min:'0',placeholder:'0',value:v>0?String(v):'',style:inpSt(false),on:{change:ev=>plSet(mesKey,fecha,k,ev.target.value)}}); i.setAttribute('data-qk',k); return i; };
+  const tog=(fecha,k,etq)=>{ const d=P.dias[fecha]||{}; const b=h('button',{type:'button',class:'btn btn-sm '+(+d[k]>0?'btn-g':'btn-gh'),style:{width:'100%',padding:'.35rem .2rem',fontSize:'.78rem'},on:{click:()=>{ const on=!(+(getPlantilla(mesKey).dias[fecha]||{})[k]>0); plSet(mesKey,fecha,k,on?1:0); }}},etq); b.setAttribute('data-tk',k); return b; };
+  const bloque=(etq,k,fecha,esTog)=>h('div',{style:{display:'flex',flexDirection:'column',gap:'.15rem'}},
+    h('span',{style:{fontSize:'.62rem',color:'var(--ink3)'}},etq+' · precio € (tarifa '+String(B[k]).replace('.',',')+')'),
+    h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'.3rem'}},esTog?tog(fecha,k,etq.split(' ')[0]==='Viaje'?(k==='coche'?'🚗 Sí':'🚛 Sí'):'🍽 Sí'):cant(fecha,k),precio(fecha,k)));
   const filaDia=fecha=>{
     const d=P.dias[fecha];
-    const wd=cap(wday(fecha));
-    const lbl=fecha.slice(8)+'/'+fecha.slice(5,7)+' · '+wd;
-    const nDie=num(fecha,'dieta','Dieta €','0');
-    nDie.querySelector('input').setAttribute('data-c','dieta');
-    return h('div',{id:'pl-d-'+fecha,style:{border:'1px solid var(--brd)',borderRadius:'var(--r2)',padding:'.45rem .5rem',margin:'.3rem 0',background:d?'rgba(34,197,94,.12)':'transparent'}},
-      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'.3rem'}},h('b',{style:{fontSize:'.85rem'}},lbl),dietaBtn(fecha)),
-      h('div',{style:{display:'grid',gridTemplateColumns:'repeat(5,1fr)',gap:'.3rem'}},
-        num(fecha,'ext','Extra h','0'),num(fecha,'noc','Noct. h','0'),num(fecha,'fes','Fest. h','0'),nDie,num(fecha,'otro','Otro €','0')),
-      h('div',{style:{display:'flex',gap:'.3rem',marginTop:'.3rem'}},tog(fecha,'coche','🚗 Viaje coche'),tog(fecha,'camion','🚛 Viaje camión')));
+    const lbl=fecha.slice(8)+'/'+fecha.slice(5,7)+' · '+cap(wday(fecha));
+    const otro=h('input',{type:'number',inputmode:'decimal',step:'0.01',min:'0',placeholder:'0',value:d&&+d.otro>0?String(d.otro):'',style:inpSt(false),on:{change:ev=>plSet(mesKey,fecha,'otro',ev.target.value)}}); otro.setAttribute('data-qk','otro');
+    const t0=plTotalDia(mesKey,fecha);
+    return h('div',{id:'pl-d-'+fecha,style:{border:'1px solid var(--brd)',borderRadius:'var(--r2)',padding:'.45rem .5rem',margin:'.3rem 0',background:dayHasQty(d)?'rgba(34,197,94,.12)':'transparent'}},
+      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'.3rem'}},h('b',{style:{fontSize:'.85rem'}},lbl),h('b',{id:'pl-t-'+fecha,style:{fontSize:'.85rem'}},t0>0?eur(t0):'')),
+      h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:'.4rem'}},
+        bloque('Extra h','ext',fecha,false),bloque('Noct. h','noc',fecha,false),bloque('Fest. h','fes',fecha,false),
+        bloque('Dieta','dieta',fecha,true),bloque('Viaje coche','coche',fecha,true),bloque('Viaje camión','camion',fecha,true),
+        h('div',{style:{display:'flex',flexDirection:'column',gap:'.15rem'}},h('span',{style:{fontSize:'.62rem',color:'var(--ink3)'}},'Otro € (importe)'),otro)));
   };
   const otrosFila=x=>h('div',{style:{display:'grid',gridTemplateColumns:'1fr 5.5rem auto',gap:'.3rem',alignItems:'center',margin:'.25rem 0'}},
     h('input',{type:'text',placeholder:'Concepto (atrasos, gratificación…)',value:x.concepto||'',style:{minWidth:0,padding:'.4rem',fontSize:'.85rem',border:'1px solid var(--brd)',borderRadius:'8px',background:'var(--surf)',color:'var(--ink)'},on:{change:ev=>plSetOtro(mesKey,x.id,'concepto',ev.target.value)}}),
@@ -12402,7 +12423,7 @@ function renderPlantillaEmpresa(mesKey){
   return h('div',{class:'card'},
     h('div',{class:'sec-title'},'📝 Plantilla de la empresa · '+periodoLabel(mesKey)),
     h('div',{style:{fontSize:'.76rem',color:'var(--ink2)',marginBottom:'.4rem',lineHeight:1.5}},
-      'Mete día a día lo que te pone la empresa (del '+dlbl(rg.inicio)+' al '+dlbl(rg.fin)+'). Se guarda solo. Las horas se pagan con tus tarifas; en la dieta puedes poner otro importe si la empresa te paga uno distinto.'),
+      'Mete día a día lo que te pone la empresa (del '+dlbl(rg.inicio)+' al '+dlbl(rg.fin)+'). Se guarda solo. Los precios salen de tus Tarifas y se actualizan si los cambias allí. Si un día concreto la empresa aplica otro precio, escríbelo en la casilla de precio de ese concepto: solo afecta a ese día (sale en naranja y el informe lo marca con *). Si quitas la cantidad, ese día vuelve al precio de Tarifas.'),
     h('div',{id:'pl-tot',style:{fontWeight:800,fontSize:'.85rem',margin:'.2rem 0 .4rem'}},'Empresa: '+eur(tt.t)+' · '+tt.dias+' día(s) con datos'),
     h('div',{},...dias.map(filaDia)),
     h('div',{style:{fontWeight:800,fontSize:'.85rem',margin:'.8rem 0 .2rem'}},'➕ Otros conceptos de la empresa (atrasos, gratificaciones…)'),
