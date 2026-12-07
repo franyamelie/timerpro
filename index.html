@@ -2082,7 +2082,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final68'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final69'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -11932,7 +11932,7 @@ function shareComparativa(method){
 
 // Misma vía que generarPDFResumen: abre una ventana con el informe listo
 // para imprimir/guardar como PDF desde el propio navegador.
-function generarPDFComparativa(){
+function generarPDFComparativa(imprimir){
   const r=compEmpresa.resultado;
   if(!r) return;
   const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Comparativa TimerPro vs Empresa</title>
@@ -11956,17 +11956,19 @@ function generarPDFComparativa(){
   const win=window.open('','_blank','width=700,height=900,scrollbars=yes');
   if(!win){ showAlert('Activa las ventanas emergentes para ver el PDF','err'); return; }
   win.document.write(html); win.document.close();
-  setTimeout(()=>win.focus(),300);
+  setTimeout(()=>{ win.focus(); if(imprimir===true){ try{ win.print(); }catch(e){} } },imprimir===true?600:300);
 }
 
 // Igual que compartirNominaComoImagen: renderiza el informe a imagen con
 // html2canvas y ofrece WhatsApp/Email/Copiar/Descargar (o compartir nativo).
-async function compartirComparativaComoImagen(){
+async function compartirComparativaComoImagen(opt){
   const r=compEmpresa.resultado;
-  if(!r) return;
+  if(!r&&!(opt&&opt.html)) return;
   const btn=document.getElementById('btn-comp-img');
   if(btn){ btn.textContent='⏳...'; btn.disabled=true; }
   try{
+    let html='';
+    if(opt&&opt.html){ html=opt.html; } else {
     let html='<div style="width:640px;font-family:Arial,sans-serif;color:#1e293b;background:#fff;padding:16px">';
     html+='<div style="display:flex;justify-content:space-between;margin-bottom:10px;border-bottom:2px solid #1e293b;padding-bottom:8px">'
       +'<div><div style="font-size:16px;font-weight:800">TimerPro — Comparativa con Empresa</div>'
@@ -11975,6 +11977,7 @@ async function compartirComparativaComoImagen(){
     html+=htmlComparativaTabla(r);
     html+=htmlComparativaResumen(r);
     html+='</div>';
+    }
     const wrap=document.createElement('div');
     wrap.style.cssText='position:fixed;top:0;left:0;z-index:99999;opacity:0.01;pointer-events:none;';
     wrap.innerHTML=html;
@@ -11984,9 +11987,9 @@ async function compartirComparativaComoImagen(){
     document.body.removeChild(wrap);
     canvas.toBlob(async(blob)=>{
       const imgUrl=URL.createObjectURL(blob);
-      const imgFile=new File([blob],'comparativa-'+r.from+'_'+r.to+'.png',{type:'image/png'});
+      const imgFile=new File([blob],(opt&&opt.nombre)||('comparativa-'+r.from+'_'+r.to+'.png'),{type:'image/png'});
       if(navigator.share && navigator.canShare && navigator.canShare({files:[imgFile]})){
-        try{ await navigator.share({files:[imgFile], title:'Comparativa TimerPro vs Empresa'}); URL.revokeObjectURL(imgUrl); return; }
+        try{ await navigator.share({files:[imgFile], title:(opt&&opt.titulo)||'Comparativa TimerPro vs Empresa'}); URL.revokeObjectURL(imgUrl); return; }
         catch(ex){ if(ex.name==='AbortError'){ URL.revokeObjectURL(imgUrl); return; } }
       }
       const panel=document.createElement('div');
@@ -12044,8 +12047,10 @@ function renderComparativaResultadoInline(r){
       h('button',{id:'btn-comp-img',class:'btn btn-pur btn-full',on:{click:()=>compartirComparativaComoImagen()}},'📸 Imagen'),
       h('button',{class:'btn btn-g btn-full',on:{click:()=>shareComparativa('whatsapp')}},'📱 WhatsApp'),
       h('button',{class:'btn btn-b btn-full',on:{click:()=>shareComparativa('email')}},'📧 Email'),
+      h('button',{class:'btn btn-b btn-full',on:{click:()=>excelComparativa()}},'📊 Excel'),
+      h('button',{class:'btn btn-gh btn-full',on:{click:()=>generarPDFComparativa(true)}},'🖨 Imprimir'),
       h('button',{class:'btn btn-gh btn-full',style:{gridColumn:'1 / -1'},on:{click:()=>shareComparativa('copy')}},'📋 Copiar texto'),
-      btnVistaPrevia('Comparativa con la empresa',[{label:'📄 PDF',fn:()=>generarPDFComparativa()},{label:'📸 Imagen',fn:()=>compartirComparativaComoImagen()},{label:'📱 WhatsApp',fn:()=>shareComparativa('whatsapp')},{label:'📧 Email',fn:()=>shareComparativa('email')}],{padding:'.8rem'})
+      btnVistaPrevia('Comparativa con la empresa',[{label:'📄 PDF',fn:()=>generarPDFComparativa()},{label:'📸 Imagen',fn:()=>compartirComparativaComoImagen()},{label:'📱 WhatsApp',fn:()=>shareComparativa('whatsapp')},{label:'📧 Email',fn:()=>shareComparativa('email')},{label:'📊 Excel',fn:()=>excelComparativa()},{label:'📋 Texto',fn:()=>shareComparativa('copy')}],{padding:'.8rem'})
     )
   );
 }
@@ -12255,6 +12260,109 @@ function plGenerarInforme(mesKey){
   const inf=document.getElementById('pl-informe');
   if(inf){ inf.replaceChildren(renderComparativaResultadoInline(r)); inf.scrollIntoView({behavior:'smooth',block:'start'}); }
 }
+// ── Documentos de la plantilla (antes de generar el informe) y exportaciones del informe ──
+function plantillaFilas(mesKey){
+  const rg=periodoRangoDe(mesKey), P=getPlantilla(mesKey), items=itemsDePlantilla(mesKey);
+  const dias=dateRangeArray(rg.inicio,rg.fin);
+  const por={}; items.forEach(i=>{ (por[i.fecha]=por[i.fecha]||[]).push(i); });
+  const r2=v=>Math.round(v*100)/100;
+  const filas=dias.map(f=>{
+    const d=P.dias[f]||{}, it=por[f]||[];
+    const imp=t=>r2(it.filter(x=>x.tipo===t).reduce((a,x)=>a+x.importe,0));
+    return {fecha:f,ext:+d.ext||0,noc:+d.noc||0,fes:+d.fes||0,dieta:+d.dieta||0,coche:imp('viajeCoche'),camion:imp('viajeCamion'),otro:+d.otro||0,total:r2(it.reduce((a,x)=>a+x.importe,0))};
+  });
+  const otros=P.otros.filter(x=>(+x.importe||0)!==0||String(x.concepto||'').trim());
+  const totalDias=r2(filas.reduce((a,x)=>a+x.total,0)), totalOtros=r2(otros.reduce((a,x)=>a+(+x.importe||0),0));
+  return {rg,filas,otros,totalDias,totalOtros};
+}
+function htmlPlantillaCuerpo(mesKey){
+  const D=plantillaFilas(mesKey), e=v=>(v||0).toFixed(2).replace('.',',')+'€', n=v=>v?String(v).replace('.',','):'', esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  let h='<table style="width:100%;border-collapse:collapse;font-family:Arial,sans-serif;font-size:10.5px">';
+  h+='<tr style="background:#1e293b;color:#fff"><th style="padding:4px 5px;text-align:left">Día</th><th style="padding:4px 3px">Extra h</th><th style="padding:4px 3px">Noct. h</th><th style="padding:4px 3px">Fest. h</th><th style="padding:4px 3px">Dieta</th><th style="padding:4px 3px">Coche</th><th style="padding:4px 3px">Camión</th><th style="padding:4px 3px">Otro</th><th style="padding:4px 5px;text-align:right">Total</th></tr>';
+  D.filas.forEach((x,i)=>{
+    const tiene=x.total>0||x.ext||x.noc||x.fes;
+    h+='<tr style="background:'+(tiene?'#dcfce7':(i%2?'#f1f5f9':'#fff'))+';border-bottom:1px solid #e2e8f0"><td style="padding:3px 5px;font-weight:700;white-space:nowrap">'+x.fecha.slice(8)+'/'+x.fecha.slice(5,7)+' '+cap(wday(x.fecha)).slice(0,3)+'</td>'
+     +'<td style="text-align:center">'+n(x.ext)+'</td><td style="text-align:center">'+n(x.noc)+'</td><td style="text-align:center">'+n(x.fes)+'</td><td style="text-align:center">'+(x.dieta?e(x.dieta):'')+'</td><td style="text-align:center">'+(x.coche?e(x.coche):'')+'</td><td style="text-align:center">'+(x.camion?e(x.camion):'')+'</td><td style="text-align:center">'+(x.otro?e(x.otro):'')+'</td><td style="padding:3px 5px;text-align:right;font-weight:700">'+(x.total?e(x.total):'')+'</td></tr>';
+  });
+  h+='<tr style="background:#f0fdf4"><td colspan="8" style="padding:5px;font-weight:800">TOTAL DÍAS</td><td style="padding:5px;text-align:right;font-weight:800">'+e(D.totalDias)+'</td></tr></table>';
+  if(D.otros.length){
+    h+='<div style="font-weight:800;margin:10px 0 3px;font-family:Arial,sans-serif;font-size:11px">Otros conceptos</div><table style="width:100%;border-collapse:collapse;font-family:Arial,sans-serif;font-size:10.5px">';
+    D.otros.forEach(x=>{ h+='<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:3px 5px">'+esc(x.concepto||'Sin concepto')+'</td><td style="padding:3px 5px;text-align:right">'+e(+x.importe||0)+'</td></tr>'; });
+    h+='<tr style="background:#f0fdf4"><td style="padding:5px;font-weight:800">TOTAL OTROS</td><td style="padding:5px;text-align:right;font-weight:800">'+e(D.totalOtros)+'</td></tr></table>';
+  }
+  h+='<div style="margin-top:10px;font-family:Arial,sans-serif;font-size:13px;font-weight:800;text-align:right">TOTAL EMPRESA: '+e(D.totalDias+D.totalOtros)+'</div>';
+  return h;
+}
+function htmlPlantillaCompleto(mesKey){
+  const rg=periodoRangoDe(mesKey);
+  return '<div style="display:flex;justify-content:space-between;margin-bottom:10px;border-bottom:2px solid #1e293b;padding-bottom:8px;font-family:Arial,sans-serif"><div><div style="font-size:16px;font-weight:800">TimerPro — Datos de la empresa</div><div style="font-size:10px;color:#475569;margin-top:2px">'+periodoLabel(mesKey)+' · Generado: '+dlbl(today())+'</div></div><div style="font-size:10px;text-align:right;color:#475569">Período:<br><b>'+dlbl(rg.inicio)+'</b><br>al<br><b>'+dlbl(rg.fin)+'</b></div></div>'+htmlPlantillaCuerpo(mesKey);
+}
+function plPDF(mesKey,imprimir){
+  const html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Datos de la empresa '+periodoLabel(mesKey)+'</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:12px;color:#1e293b;padding:20px}@media print{body{padding:10px}}</style></head><body>'+htmlPlantillaCompleto(mesKey)+'</body></html>';
+  const win=window.open('','_blank','width=700,height=900,scrollbars=yes');
+  if(!win){ showAlert('Activa las ventanas emergentes para ver el PDF','err'); return; }
+  win.document.write(html); win.document.close();
+  setTimeout(()=>{ win.focus(); if(imprimir){ try{ win.print(); }catch(e){} } },imprimir?600:300);
+}
+function plTexto(mesKey){
+  const D=plantillaFilas(mesKey), e=v=>(v||0).toFixed(2).replace('.',',')+'€';
+  const L=['📋 DATOS DE LA EMPRESA — '+periodoLabel(mesKey),dlbl(D.rg.inicio)+' – '+dlbl(D.rg.fin),'─────────────────────────'];
+  D.filas.filter(x=>x.total>0).forEach(x=>{
+    const p=[]; if(x.ext) p.push('extra '+x.ext+'h'); if(x.noc) p.push('noct. '+x.noc+'h'); if(x.fes) p.push('fest. '+x.fes+'h'); if(x.dieta) p.push('dieta '+e(x.dieta)); if(x.coche) p.push('coche'); if(x.camion) p.push('camión'); if(x.otro) p.push('otro '+e(x.otro));
+    L.push(x.fecha.slice(8)+'/'+x.fecha.slice(5,7)+' '+cap(wday(x.fecha)).slice(0,3)+': '+p.join(', ')+'  = '+e(x.total));
+  });
+  L.push('─────────────────────────','TOTAL DÍAS: '+e(D.totalDias));
+  if(D.otros.length){ L.push('OTROS CONCEPTOS'); D.otros.forEach(x=>L.push('  '+(x.concepto||'Sin concepto')+': '+e(+x.importe||0))); L.push('TOTAL OTROS: '+e(D.totalOtros)); }
+  L.push('TOTAL EMPRESA: '+e(D.totalDias+D.totalOtros));
+  return L.join('\n');
+}
+function plCompartirTexto(mesKey,method){
+  const txt=plTexto(mesKey);
+  if(method==='whatsapp') window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+  else if(method==='email') window.open('mailto:?subject='+encodeURIComponent('Datos de la empresa '+periodoLabel(mesKey))+'&body='+encodeURIComponent(txt),'_blank');
+  else if(navigator.share){ navigator.share({title:'Datos de la empresa '+periodoLabel(mesKey),text:txt}).catch(()=>{}); }
+  else { navigator.clipboard.writeText(txt).then(()=>showAlert('✅ Copiado al portapapeles')).catch(()=>showAlert('No se pudo copiar','err')); }
+}
+function plImagen(mesKey){
+  return compartirComparativaComoImagen({html:'<div style="width:640px;font-family:Arial,sans-serif;color:#1e293b;background:#fff;padding:16px">'+htmlPlantillaCompleto(mesKey)+'</div>',nombre:'datos-empresa-'+mesKey+'.png',titulo:'Datos de la empresa '+periodoLabel(mesKey)});
+}
+function plExcel(mesKey){
+  try{
+    if(!window.XLSX){ showAlert('Cargando librería Excel...','err'); setTimeout(()=>plExcel(mesKey),2000); return; }
+    const D=plantillaFilas(mesKey);
+    const rows=[['TIMERPRO - DATOS DE LA EMPRESA'],['Periodo:',periodoLabel(mesKey)],[],['Fecha','Día','Extra h','Noct. h','Fest. h','Dieta €','Viaje coche €','Viaje camión €','Otro €','Total €']];
+    D.filas.forEach(x=>rows.push([x.fecha,cap(wday(x.fecha)),x.ext||'',x.noc||'',x.fes||'',x.dieta||'',x.coche||'',x.camion||'',x.otro||'',x.total||'']));
+    rows.push([],['TOTAL DÍAS','','','','','','','','',D.totalDias]);
+    if(D.otros.length){ rows.push([],['Otros conceptos']); D.otros.forEach(x=>rows.push([x.concepto||'Sin concepto','','','','','','','','',+x.importe||0])); rows.push(['TOTAL OTROS','','','','','','','','',D.totalOtros]); }
+    rows.push([],['TOTAL EMPRESA','','','','','','','','',Math.round((D.totalDias+D.totalOtros)*100)/100]);
+    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Datos empresa');
+    const arr=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+    dlDialog={blob:new Blob([arr],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),filename:'datos_empresa_'+mesKey+'.xlsx',type:'xlsx',title:'Excel de los datos de la empresa'};
+    S.modal='dl'; rerender();
+  }catch(e){ showAlert('Error Excel: '+e.message,'err'); }
+}
+function excelComparativa(){
+  try{
+    const r=compEmpresa.resultado; if(!r) return;
+    if(!window.XLSX){ showAlert('Cargando librería Excel...','err'); setTimeout(excelComparativa,2000); return; }
+    const R2=v=>Math.round((v||0)*100)/100;
+    const rows=[['TIMERPRO - COMPARATIVA CON LA EMPRESA'],['Periodo:',dlbl(r.from)+' – '+dlbl(r.to)],['Diferencia = Empresa − TimerPro'],[],
+      ['Fecha','Día','Estado','Extra h TP','Extra h Emp','Extra € TP','Extra € Emp','Noct. € TP','Noct. € Emp','Fest. € TP','Fest. € Emp','Dieta TP','Dieta Emp','Coche TP','Coche Emp','Camión TP','Camión Emp','Otros TP','Otros Emp','Total TP','Total Emp','Diferencia']];
+    r.rows.forEach(x=>rows.push([x.fecha,cap(wday(x.fecha)),Math.abs(x.diff)<0.009?'COINCIDE':'DIFERENCIA',x.tp.hExtra||'',x.emp.hExtra||'',x.tp.impExtra,x.emp.impExtra,x.tp.impNoc,x.emp.impNoc,x.tp.impFest,x.emp.impFest,x.tp.dieta,x.emp.dieta,x.tp.vCoche,x.emp.vCoche,x.tp.vCamion,x.emp.vCamion,x.tp.otros,x.emp.otros,x.tp.total,x.emp.total,R2(x.diff)]));
+    const A=r.resumenTP,B=r.resumenEmp;
+    rows.push([],['TOTAL','','',A.hExtra,B.hExtra,A.impExtra,B.impExtra,A.impNoc,B.impNoc,A.impFest,B.impFest,A.dieta,B.dieta,A.vCoche,B.vCoche,A.vCamion,B.vCamion,A.otros,B.otros,A.total,B.total,r.diffTotal]);
+    if(r.otros&&(r.otros.emp.length||r.otros.tp.length)){
+      rows.push([],['OTROS CONCEPTOS']); r.otros.tp.forEach(x=>rows.push(['TimerPro',x[0],x[1]])); r.otros.emp.forEach(x=>rows.push(['Empresa',x[0],x[1]]));
+      rows.push(['Total otros TimerPro','',r.otros.totTP],['Total otros Empresa','',r.otros.totEmp]);
+      const tT=R2(A.total+r.otros.totTP), tE=R2(B.total+r.otros.totEmp); rows.push(['TOTAL CON OTROS TimerPro','',tT],['TOTAL CON OTROS Empresa','',tE],['Diferencia','',R2(tE-tT)]);
+    }
+    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Comparativa');
+    const arr=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+    dlDialog={blob:new Blob([arr],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),filename:'comparativa_'+r.from+'_'+r.to+'.xlsx',type:'xlsx',title:'Excel de la comparativa con la empresa'};
+    S.modal='dl'; rerender();
+  }catch(e){ showAlert('Error Excel: '+e.message,'err'); }
+}
+
 function renderPlantillaEmpresa(mesKey){
   const rg=periodoRangoDe(mesKey), P=getPlantilla(mesKey), T=getTarifas();
   const dias=dateRangeArray(rg.inicio,rg.fin);
@@ -12301,6 +12409,16 @@ function renderPlantillaEmpresa(mesKey){
     h('div',{style:{fontSize:'.7rem',color:'var(--ink3)',marginBottom:'.2rem'}},'Se comparan con los atrasos que tienes en TimerPro para este ciclo.'),
     ...P.otros.map(otrosFila),
     h('button',{class:'btn btn-gh btn-sm',style:{marginTop:'.3rem'},on:{click:()=>{ const Q=getPlantilla(mesKey); Q.otros.push({id:'p'+Date.now()+Math.random().toString(36).slice(2,6),concepto:'',importe:0}); savePlantilla(mesKey,Q); rerender(); }}},'➕ Añadir concepto'),
+    h('div',{style:{fontWeight:800,fontSize:'.8rem',margin:'.8rem 0 .3rem'}},'Estos datos de la empresa (antes de generar el informe)'),
+    h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'.4rem'}},
+      h('button',{class:'btn btn-gh btn-full',on:{click:()=>plPDF(mesKey)}},'📄 PDF'),
+      h('button',{class:'btn btn-gh btn-full',on:{click:()=>plImagen(mesKey)}},'📸 Imagen'),
+      h('button',{class:'btn btn-gh btn-full',on:{click:()=>plExcel(mesKey)}},'📊 Excel'),
+      h('button',{class:'btn btn-gh btn-full',on:{click:()=>plPDF(mesKey,true)}},'🖨 Imprimir'),
+      h('button',{class:'btn btn-g btn-full',on:{click:()=>plCompartirTexto(mesKey,'whatsapp')}},'📱 WhatsApp'),
+      h('button',{class:'btn btn-b btn-full',on:{click:()=>plCompartirTexto(mesKey,'email')}},'📧 Email'),
+      h('button',{class:'btn btn-gh btn-full',style:{gridColumn:'1 / -1'},on:{click:()=>plCompartirTexto(mesKey,'copy')}},'📋 Copiar texto'),
+      btnVistaPrevia('Datos de la empresa '+periodoLabel(mesKey),[{label:'📄 PDF',fn:()=>plPDF(mesKey)},{label:'📸 Imagen',fn:()=>plImagen(mesKey)},{label:'📊 Excel',fn:()=>plExcel(mesKey)},{label:'📱 WhatsApp',fn:()=>plCompartirTexto(mesKey,'whatsapp')},{label:'📧 Email',fn:()=>plCompartirTexto(mesKey,'email')},{label:'📋 Texto',fn:()=>plCompartirTexto(mesKey,'copy')}],{padding:'.8rem'})),
     h('button',{class:'btn btn-g btn-full',style:{marginTop:'.8rem',padding:'.8rem',fontSize:'1rem',fontWeight:800},on:{click:()=>plGenerarInforme(mesKey)}},'📊 Generar informe'),
     h('div',{id:'pl-informe'},...(compEmpresa.resultado&&compEmpresa.mesKey===mesKey&&compEmpresa.plantilla?[renderComparativaResultadoInline(compEmpresa.resultado)]:[]))
   );
