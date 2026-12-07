@@ -2082,7 +2082,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final65'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final68'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -10931,7 +10931,7 @@ function abrirEmpresaDocOriginal(doc){
 // volver a subir el documento ni llamar a la IA de nuevo).
 function verEmpresaDocGuardado(doc){
   if(!doc || !doc.resultado){ showAlert('Este documento no tiene una comparativa guardada','err'); return; }
-  compEmpresa.resultado=doc.resultado;
+  compEmpresa.resultado=doc.resultado; compEmpresa.plantilla=false;
   compEmpresa.items=doc.items||null;
   compEmpresa.mesKey=doc.mes||null;
   compEmpresa.archivoOriginal={dataUrl:doc.dataUrl,fileType:doc.fileType,fileName:doc.fileName};
@@ -11787,6 +11787,41 @@ async function compartirNominaComoImagen(mesKey, app){
 // Tabla día a día: por cada día, un bloque con su fecha/diferencia y, debajo,
 // cada concepto con TimerPro y Empresa uno al lado del otro — así se ve de
 // un vistazo qué coincide y qué no, sin tener que buscar en dos sitios.
+function htmlComparativaDiferencias(r){
+  const eurf=v=>(v||0).toFixed(2).replace('.',',')+'€';
+  const sg=v=>(v>0?'+':(v<0?'−':''))+Math.abs(v).toFixed(2).replace('.',',')+'€';
+  const fh=v=>v?(String(Math.round(v*100)/100).replace('.',',')+'h '):'';
+  const defs=[['Dieta','dieta',null],['Horas extra','impExtra','hExtra'],['Horas festivas','impFest','hFest'],['Horas nocturnas','impNoc','hNoc'],['Viaje camión','vCamion',null],['Viaje coche','vCoche',null],['Otros','otros',null]];
+  const dias=(r.rows||[]).filter(x=>Math.abs(x.diff)>=0.009);
+  let h='<div style="border:2px solid '+(dias.length?'#dc2626':'#16a34a')+';border-radius:6px;overflow:hidden;margin-bottom:12px;font-family:Arial,sans-serif">';
+  h+='<div style="background:'+(dias.length?'#dc2626':'#16a34a')+';color:#fff;padding:7px 12px;font-weight:800;font-size:12.5px">'+(dias.length?'⚠ DIFERENCIAS: '+dias.length+' día'+(dias.length>1?'s':'')+' · empresa − TimerPro = '+sg(r.diffTotal):'✅ SIN DIFERENCIAS · todos los días coinciden')+'</div>';
+  if(dias.length){
+    h+='<table style="width:100%;border-collapse:collapse;font-size:10.5px">';
+    h+='<tr style="background:#f1f5f9;font-size:9px;color:#475569"><th style="padding:3px 8px;text-align:left">Día / concepto</th><th style="padding:3px 6px;text-align:right">TimerPro</th><th style="padding:3px 6px;text-align:right">Empresa</th><th style="padding:3px 8px;text-align:right">Diferencia</th></tr>';
+    dias.forEach(row=>{
+      const fc=row.fecha.slice(8)+'/'+row.fecha.slice(5,7)+' · '+cap(wday(row.fecha));
+      h+='<tr style="background:#1e293b;color:#fff"><td colspan="3" style="padding:4px 8px;font-weight:700">'+fc+'</td><td style="padding:4px 8px;text-align:right;font-weight:800">'+sg(row.diff)+'</td></tr>';
+      defs.forEach(([lb,k,hk])=>{
+        const a=row.tp[k]||0,b=row.emp[k]||0; if(Math.abs(a-b)<0.009) return;
+        const ta=(hk&&row.tp[hk]?fh(row.tp[hk]):'')+(a?eurf(a):'—'), tb=(hk&&row.emp[hk]?fh(row.emp[hk]):'')+(b?eurf(b):'—');
+        h+='<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:3px 8px 3px 16px">'+lb+'</td><td style="padding:3px 6px;text-align:right">'+ta+'</td><td style="padding:3px 6px;text-align:right">'+tb+'</td><td style="padding:3px 8px;text-align:right;font-weight:800;color:'+(b-a>0?'#16a34a':'#dc2626')+'">'+sg(Math.round((b-a)*100)/100)+'</td></tr>';
+      });
+    });
+    h+='</table>';
+  }
+  const ok=(r.rows||[]).filter(x=>Math.abs(x.diff)<0.009);
+  if(ok.length){
+    h+='<div style="background:#16a34a;color:#fff;padding:6px 12px;font-weight:800;font-size:12px">✅ COINCIDEN: '+ok.length+' día'+(ok.length>1?'s':'')+'</div>';
+    h+='<table style="width:100%;border-collapse:collapse;font-size:10.5px">';
+    ok.forEach(row=>{
+      const fc=row.fecha.slice(8)+'/'+row.fecha.slice(5,7)+' · '+cap(wday(row.fecha));
+      const partes=[]; defs.forEach(([lb,k,hk])=>{ const v=row.emp[k]||0; if(v>0.004) partes.push(lb+(hk&&row.emp[hk]?' '+fh(row.emp[hk]).trim():'')+' '+eurf(v)); });
+      h+='<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:3px 8px;font-weight:700;white-space:nowrap">'+fc+'</td><td style="padding:3px 6px;color:#475569">'+partes.join(' · ')+'</td><td style="padding:3px 8px;text-align:right;font-weight:800;white-space:nowrap">'+eurf(row.emp.total)+'</td></tr>';
+    });
+    h+='</table>';
+  }
+  return h+'</div>';
+}
 function htmlComparativaTabla(r){
   const eurf=v=>(v||0).toFixed(2).replace('.',',')+'€';
   const fh=v=>v?(String(v).replace('.',',')+'h'):'';
@@ -11817,7 +11852,7 @@ function htmlComparativaTabla(r){
     rows+=sub('Otros',row.tp.otros,row.emp.otros);
     rows+='<tr style="border-bottom:2px solid #1e293b"><td style="padding:3px 6px;font-weight:800;font-size:10px">TOTAL DÍA</td><td style="padding:3px 6px;text-align:right;font-weight:800;font-size:10px">'+eurf(row.tp.total)+'</td><td style="padding:3px 6px;text-align:right;font-weight:800;font-size:10px">'+eurf(row.emp.total)+'</td></tr>';
   });
-  return '<table style="width:100%;border-collapse:collapse;font-family:Arial,sans-serif;font-size:11px">'+rows+'</table>';
+  return htmlComparativaDiferencias(r)+'<table style="width:100%;border-collapse:collapse;font-family:Arial,sans-serif;font-size:11px">'+rows+'</table>';
 }
 
 function htmlComparativaResumen(r){
@@ -11847,6 +11882,7 @@ function htmlComparativaResumen(r){
     +'<td style="padding:6px 14px;text-align:right;font-weight:800;font-size:13px">'+eurf(E.total)+'</td>'
     +'<td style="padding:6px 14px;text-align:right;font-weight:800;font-size:13px">'+diffStr(r.diffTotal)+'</td></tr>';
   html+='</table></div>';
+  html+=htmlComparativaOtros(r);
   return html;
 }
 
@@ -11859,12 +11895,22 @@ function textoComparativa(r){
   r.rows.forEach(row=>{
     const fc=row.fecha.split('-').reverse().join('.');
     lines.push(fc+' '+cap(wday(row.fecha))+':  TimerPro '+eurf(row.tp.total)+'  |  Empresa '+eurf(row.emp.total)+(Math.abs(row.diff)>=0.01?'  ⚠ '+(row.diff>0?'+':'')+eurf(row.diff):'  ✅'));
+    if(Math.abs(row.diff)>=0.01){ [['Dieta','dieta'],['Horas extra','impExtra'],['Horas festivas','impFest'],['Horas nocturnas','impNoc'],['Viaje camión','vCamion'],['Viaje coche','vCoche'],['Otros','otros']].forEach(([lb,k])=>{ const x=row.tp[k]||0,y=row.emp[k]||0; if(Math.abs(x-y)>=0.009) lines.push('     · '+lb+': TimerPro '+eurf(x)+' | Empresa '+eurf(y)); }); }
   });
   lines.push('─────────────────────────');
   lines.push('TOTAL TimerPro: '+eurf(r.resumenTP.total));
   lines.push('TOTAL Empresa: '+eurf(r.resumenEmp.total));
   lines.push('Diferencia: '+(r.diffTotal>=0?'+':'')+eurf(r.diffTotal));
-  lines.push('─ TimerPro ─');
+  if(r.otros&&(r.otros.emp.length||r.otros.tp.length)){
+    lines.push('─────────────────────────');
+    lines.push('OTROS CONCEPTOS');
+    r.otros.tp.forEach(x=>lines.push('TimerPro · '+x[0]+': '+eurf(x[1])));
+    r.otros.emp.forEach(x=>lines.push('Empresa · '+x[0]+': '+eurf(x[1])));
+    const tT=Math.round((r.resumenTP.total+r.otros.totTP)*100)/100, tE=Math.round((r.resumenEmp.total+r.otros.totEmp)*100)/100, dd=Math.round((tE-tT)*100)/100;
+    lines.push('TOTAL CON OTROS TimerPro: '+eurf(tT));
+    lines.push('TOTAL CON OTROS Empresa: '+eurf(tE));
+    lines.push('Diferencia: '+(dd>=0?'+':'')+eurf(dd));
+  }
   return lines.join('\n');
 }
 
@@ -12096,19 +12142,174 @@ function renderResumenEmpresaCard(mesKey){
   );
 }
 
-function renderComparativaEmpresaCard(mesKey){
+// ══════════════════════════════════════════════════════════
+// PLANTILLA MANUAL DE LA EMPRESA: en vez de subir un documento, se teclean día a día
+// los datos de la empresa del ciclo (26→25). Se convierten en las MISMAS líneas que
+// leía la IA y pasan por el MISMO cálculo (calcularResultadoComparativa).
+// ══════════════════════════════════════════════════════════
+function getPlantillasTodas(){ try{ const o=JSON.parse(localStorage.getItem('tp_plantilla_emp')||'null'); return (o&&typeof o==='object')?o:{}; }catch(e){ return {}; } }
+function getPlantilla(mesKey){ const p=getPlantillasTodas()[mesKey]; return {dias:(p&&p.dias&&typeof p.dias==='object')?p.dias:{}, otros:(p&&Array.isArray(p.otros))?p.otros:[]}; }
+function savePlantilla(mesKey,p){
+  const o=getPlantillasTodas();
+  if(!Object.keys(p.dias||{}).length && !(p.otros||[]).length) delete o[mesKey]; else o[mesKey]=p;
+  localStorage.setItem('tp_plantilla_emp',JSON.stringify(o)); try{ tpNubeCambio(); }catch(e){}
+}
+function adoptarPlantillas(remoto){
+  try{
+    if(!remoto||typeof remoto!=='object') return;
+    const o=getPlantillasTodas();
+    Object.keys(remoto).forEach(m=>{
+      const r=remoto[m]||{}; const l=o[m]||{dias:{},otros:[]};
+      l.dias=l.dias||{}; l.otros=Array.isArray(l.otros)?l.otros:[];
+      Object.keys(r.dias||{}).forEach(f=>{ if(!l.dias[f]) l.dias[f]=r.dias[f]; });
+      const ids=new Set(l.otros.map(x=>x.id));
+      (Array.isArray(r.otros)?r.otros:[]).forEach(x=>{ if(x&&x.id&&!ids.has(x.id)) l.otros.push(x); });
+      o[m]=l;
+    });
+    localStorage.setItem('tp_plantilla_emp',JSON.stringify(o));
+  }catch(e){}
+}
+function plantillaTieneDatos(mesKey){ const p=getPlantilla(mesKey); return Object.keys(p.dias).length>0 || p.otros.some(x=>(+x.importe||0)!==0); }
+function itemsDePlantilla(mesKey){
+  const T=getTarifas(), P=getPlantilla(mesKey);
+  const r2=v=>Math.round(v*100)/100;
+  const pE=precioPorDefectoHora('Extra'), pN=precioPorDefectoHora('Nocturna'), pF=precioPorDefectoHora('Festiva');
+  const pCo=parseFloat(T.transporteCoche||0), pCa=parseFloat(T.transporteCamion||0);
+  const items=[];
+  Object.keys(P.dias).sort().forEach(f=>{
+    const d=P.dias[f]||{};
+    if(+d.ext>0) items.push({fecha:f,tipo:'horaExtra',concepto:'Horas extra',unidades:+d.ext,importe:r2(d.ext*pE)});
+    if(+d.noc>0) items.push({fecha:f,tipo:'horaNocturna',concepto:'Horas nocturnas',unidades:+d.noc,importe:r2(d.noc*pN)});
+    if(+d.fes>0) items.push({fecha:f,tipo:'horaFestiva',concepto:'Horas festivas',unidades:+d.fes,importe:r2(d.fes*pF)});
+    if(+d.dieta>0) items.push({fecha:f,tipo:'dieta',concepto:'Dieta',unidades:1,importe:r2(+d.dieta)});
+    if(+d.coche) items.push({fecha:f,tipo:'viajeCoche',concepto:'Viaje coche',unidades:1,importe:r2(pCo)});
+    if(+d.camion) items.push({fecha:f,tipo:'viajeCamion',concepto:'Viaje camión',unidades:1,importe:r2(pCa)});
+    if(+d.otro>0) items.push({fecha:f,tipo:'otros',concepto:'Otro',unidades:1,importe:r2(+d.otro)});
+  });
+  return items;
+}
+function docDePlantilla(mesKey){
+  if(!Object.keys(getPlantilla(mesKey).dias).length) return null;
+  return {mes:mesKey,fileName:'Plantilla manual',items:itemsDePlantilla(mesKey),uploadedAt:''};
+}
+function resultadoDePlantilla(mesKey){
+  const r=calcularResultadoComparativa(itemsDePlantilla(mesKey),periodoRangoDe(mesKey));
+  if(!r) return null;
+  const emp=getPlantilla(mesKey).otros.filter(x=>(+x.importe||0)!==0).map(x=>[x.concepto||'Sin concepto',+x.importe||0]);
+  const tp=atrasosMes(mesKey);
+  const R=v=>Math.round(v*100)/100;
+  r.otros={emp,tp,totEmp:R(sumAtr(emp)),totTP:R(sumAtr(tp))};
+  return r;
+}
+function htmlComparativaOtros(r){
+  const o=r&&r.otros; if(!o||(!o.emp.length&&!o.tp.length)) return '';
+  const eurf=v=>(v||0).toFixed(2).replace('.',',')+'€';
+  const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const diffStr=v=>Math.abs(v)<0.009?'<span style="color:#16a34a;font-weight:700">—</span>':'<span style="color:#dc2626;font-weight:800">'+(v>0?'+':'')+v.toFixed(2).replace('.',',')+'€</span>';
+  const R=v=>Math.round(v*100)/100;
+  const lista=(tit,l)=>l.length?('<tr style="background:#f1f5f9"><td colspan="2" style="padding:4px 14px;font-weight:700;font-size:10.5px">'+tit+'</td></tr>'+l.map(x=>'<tr><td style="padding:3px 14px 3px 24px">'+esc(x[0])+'</td><td style="padding:3px 14px;text-align:right">'+eurf(x[1])+'</td></tr>').join('')):'';
+  let h='<div style="border:2px solid #1e293b;border-radius:6px;overflow:hidden;margin-top:14px">';
+  h+='<div style="background:#1e293b;color:#fff;padding:7px 14px;font-weight:800;font-size:13px">OTROS CONCEPTOS (atrasos, gratificaciones…)</div>';
+  h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px">';
+  h+=lista('TimerPro',o.tp)+lista('Empresa',o.emp);
+  h+='<tr style="background:#f0fdf4"><td style="padding:5px 14px;font-weight:800">Total otros: TimerPro '+eurf(o.totTP)+' · Empresa '+eurf(o.totEmp)+'</td><td style="padding:5px 14px;text-align:right;font-weight:800">'+diffStr(R(o.totEmp-o.totTP))+'</td></tr>';
+  const tT=R(r.resumenTP.total+o.totTP), tE=R(r.resumenEmp.total+o.totEmp);
+  h+='<tr style="background:#f0fdf4"><td style="padding:6px 14px;font-weight:800;font-size:13px">TOTAL CON OTROS: TimerPro '+eurf(tT)+' · Empresa '+eurf(tE)+'</td><td style="padding:6px 14px;text-align:right;font-weight:800;font-size:13px">'+diffStr(R(tE-tT))+'</td></tr>';
+  h+='</table></div>';
+  return h;
+}
+
+function plantillaTotales(mesKey){
+  const P=getPlantilla(mesKey); const items=itemsDePlantilla(mesKey);
+  const t=Math.round(items.reduce((a,i)=>a+i.importe,0)*100)/100;
+  return {t,dias:Object.keys(P.dias).length};
+}
+function plSet(mesKey,fecha,campo,valor){
+  const P=getPlantilla(mesKey); const d=P.dias[fecha]||{};
+  let v=parseFloat(String(valor).replace(',','.')); if(!isFinite(v)||v<0) v=0;
+  if(campo==='coche'||campo==='camion') v=v?1:0;
+  d[campo]=v;
+  const vacio=['ext','noc','fes','dieta','coche','camion','otro'].every(k=>!(+d[k]>0));
+  if(vacio) delete P.dias[fecha]; else P.dias[fecha]=d;
+  savePlantilla(mesKey,P);
+  compEmpresa.resultado=null;
+  const inf=document.getElementById('pl-informe'); if(inf) inf.replaceChildren();
+  plRefrescarDia(mesKey,fecha);
+}
+function plRefrescarDia(mesKey,fecha){
+  const P=getPlantilla(mesKey); const d=P.dias[fecha];
+  const c=document.getElementById('pl-d-'+fecha); if(c) c.style.background=d?'rgba(34,197,94,.12)':'transparent';
+  const tt=plantillaTotales(mesKey); const el=document.getElementById('pl-tot');
+  if(el) el.textContent='Empresa: '+eur(tt.t)+' · '+tt.dias+' día(s) con datos';
+}
+function plSetOtro(mesKey,id,campo,valor){
+  const P=getPlantilla(mesKey); const x=P.otros.find(o=>o.id===id); if(!x) return;
+  if(campo==='importe'){ let v=parseFloat(String(valor).replace(',','.')); x.importe=isFinite(v)?v:0; } else x.concepto=String(valor);
+  savePlantilla(mesKey,P); compEmpresa.resultado=null;
+  const inf=document.getElementById('pl-informe'); if(inf) inf.replaceChildren();
+}
+function plGenerarInforme(mesKey){
+  const r=resultadoDePlantilla(mesKey);
+  if(!r||!r.rows.length&&!(r.otros&&(r.otros.emp.length||r.otros.tp.length))){ showAlert('Rellena antes algún día de la plantilla','err'); return; }
+  compEmpresa.resultado=r; compEmpresa.mesKey=mesKey; compEmpresa.plantilla=true;
+  const inf=document.getElementById('pl-informe');
+  if(inf){ inf.replaceChildren(renderComparativaResultadoInline(r)); inf.scrollIntoView({behavior:'smooth',block:'start'}); }
+}
+function renderPlantillaEmpresa(mesKey){
+  const rg=periodoRangoDe(mesKey), P=getPlantilla(mesKey), T=getTarifas();
+  const dias=dateRangeArray(rg.inicio,rg.fin);
+  const pDieta=parseFloat(T.dieta||0);
+  const tt=plantillaTotales(mesKey);
+  const num=(fecha,campo,etq,ph)=>{
+    const d=P.dias[fecha]||{};
+    return h('label',{style:{display:'flex',flexDirection:'column',fontSize:'.62rem',color:'var(--ink3)',gap:'.1rem'}},etq,
+      h('input',{type:'number',inputmode:'decimal',step:campo==='dieta'||campo==='otro'?'0.01':'0.5',min:'0',placeholder:ph||'',value:d[campo]?String(d[campo]):'',
+        style:{width:'100%',minWidth:0,padding:'.35rem .25rem',fontSize:'.85rem',border:'1px solid var(--brd)',borderRadius:'8px',background:'var(--surf)',color:'var(--ink)'},
+        on:{change:ev=>plSet(mesKey,fecha,campo,ev.target.value)}}));
+  };
+  const tog=(fecha,campo,etq)=>{
+    const d=P.dias[fecha]||{};
+    const b=h('button',{type:'button',class:'btn btn-sm '+(d[campo]?'btn-g':'btn-gh'),style:{flex:1,padding:'.35rem .2rem',fontSize:'.78rem'},
+      on:{click:()=>{ const on=!(getPlantilla(mesKey).dias[fecha]||{})[campo]; plSet(mesKey,fecha,campo,on?1:0); b.className='btn btn-sm '+(on?'btn-g':'btn-gh'); }}},etq);
+    return b;
+  };
+  const dietaBtn=fecha=>h('button',{type:'button',class:'btn btn-gh btn-sm',style:{padding:'.2rem .4rem',fontSize:'.68rem'},title:'Poner la dieta de tarifas',
+    on:{click:()=>{ const inp=document.querySelector('#pl-d-'+fecha+' input[data-c="dieta"]'); if(inp){ inp.value=String(pDieta); } plSet(mesKey,fecha,'dieta',pDieta); }}},'dieta '+eur(pDieta));
+  const filaDia=fecha=>{
+    const d=P.dias[fecha];
+    const wd=cap(wday(fecha));
+    const lbl=fecha.slice(8)+'/'+fecha.slice(5,7)+' · '+wd;
+    const nDie=num(fecha,'dieta','Dieta €','0');
+    nDie.querySelector('input').setAttribute('data-c','dieta');
+    return h('div',{id:'pl-d-'+fecha,style:{border:'1px solid var(--brd)',borderRadius:'var(--r2)',padding:'.45rem .5rem',margin:'.3rem 0',background:d?'rgba(34,197,94,.12)':'transparent'}},
+      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'.3rem'}},h('b',{style:{fontSize:'.85rem'}},lbl),dietaBtn(fecha)),
+      h('div',{style:{display:'grid',gridTemplateColumns:'repeat(5,1fr)',gap:'.3rem'}},
+        num(fecha,'ext','Extra h','0'),num(fecha,'noc','Noct. h','0'),num(fecha,'fes','Fest. h','0'),nDie,num(fecha,'otro','Otro €','0')),
+      h('div',{style:{display:'flex',gap:'.3rem',marginTop:'.3rem'}},tog(fecha,'coche','🚗 Viaje coche'),tog(fecha,'camion','🚛 Viaje camión')));
+  };
+  const otrosFila=x=>h('div',{style:{display:'grid',gridTemplateColumns:'1fr 5.5rem auto',gap:'.3rem',alignItems:'center',margin:'.25rem 0'}},
+    h('input',{type:'text',placeholder:'Concepto (atrasos, gratificación…)',value:x.concepto||'',style:{minWidth:0,padding:'.4rem',fontSize:'.85rem',border:'1px solid var(--brd)',borderRadius:'8px',background:'var(--surf)',color:'var(--ink)'},on:{change:ev=>plSetOtro(mesKey,x.id,'concepto',ev.target.value)}}),
+    h('input',{type:'number',inputmode:'decimal',step:'0.01',placeholder:'€',value:x.importe?String(x.importe):'',style:{minWidth:0,padding:'.4rem',fontSize:'.85rem',border:'1px solid var(--brd)',borderRadius:'8px',background:'var(--surf)',color:'var(--ink)'},on:{change:ev=>plSetOtro(mesKey,x.id,'importe',ev.target.value)}}),
+    h('button',{class:'btn btn-r btn-sm',on:{click:()=>{ const Q=getPlantilla(mesKey); Q.otros=Q.otros.filter(o=>o.id!==x.id); savePlantilla(mesKey,Q); compEmpresa.resultado=null; rerender(); }}},'✕'));
+  return h('div',{class:'card'},
+    h('div',{class:'sec-title'},'📝 Plantilla de la empresa · '+periodoLabel(mesKey)),
+    h('div',{style:{fontSize:'.76rem',color:'var(--ink2)',marginBottom:'.4rem',lineHeight:1.5}},
+      'Mete día a día lo que te pone la empresa (del '+dlbl(rg.inicio)+' al '+dlbl(rg.fin)+'). Se guarda solo. Las horas se pagan con tus tarifas; en la dieta puedes poner otro importe si la empresa te paga uno distinto.'),
+    h('div',{id:'pl-tot',style:{fontWeight:800,fontSize:'.85rem',margin:'.2rem 0 .4rem'}},'Empresa: '+eur(tt.t)+' · '+tt.dias+' día(s) con datos'),
+    h('div',{},...dias.map(filaDia)),
+    h('div',{style:{fontWeight:800,fontSize:'.85rem',margin:'.8rem 0 .2rem'}},'➕ Otros conceptos de la empresa (atrasos, gratificaciones…)'),
+    h('div',{style:{fontSize:'.7rem',color:'var(--ink3)',marginBottom:'.2rem'}},'Se comparan con los atrasos que tienes en TimerPro para este ciclo.'),
+    ...P.otros.map(otrosFila),
+    h('button',{class:'btn btn-gh btn-sm',style:{marginTop:'.3rem'},on:{click:()=>{ const Q=getPlantilla(mesKey); Q.otros.push({id:'p'+Date.now()+Math.random().toString(36).slice(2,6),concepto:'',importe:0}); savePlantilla(mesKey,Q); rerender(); }}},'➕ Añadir concepto'),
+    h('button',{class:'btn btn-g btn-full',style:{marginTop:'.8rem',padding:'.8rem',fontSize:'1rem',fontWeight:800},on:{click:()=>plGenerarInforme(mesKey)}},'📊 Generar informe'),
+    h('div',{id:'pl-informe'},...(compEmpresa.resultado&&compEmpresa.mesKey===mesKey&&compEmpresa.plantilla?[renderComparativaResultadoInline(compEmpresa.resultado)]:[]))
+  );
+}
+
+function renderComparativaEmpresaDocsGuardados(mesKey){
   const docsDelMes=(S.empresaDocs||[]).filter(d=>d.mes===mesKey).sort((a,b)=>(b.uploadedAt||'').localeCompare(a.uploadedAt||''));
   return h('div',{class:'card'},
-    h('div',{class:'sec-title'},'📎 Comparativa con la empresa'),
-    h('div',{style:{fontSize:'.78rem',color:'var(--ink2)',marginBottom:'.5rem'}},
-      'Sube el documento que te da la empresa con las horas extra, festivas, dietas y viajes del mes (foto, PDF o Word, de una o varias páginas) y la IA lo compara día a día con lo que tienes en TimerPro. Queda guardado junto con la nómina de este mes, para poder descargarlo después sin volver a subirlo.'),
-    h('input',{type:'file',accept:'image/*,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      on:{change:ev=>{ const f=ev.target.files[0]; if(f) procesarComparativaEmpresa(f, mesKey); ev.target.value=''; }}
-    }),
-    h('button',{class:'btn btn-g btn-sm',style:{marginTop:'.5rem',width:'100%',padding:'.7rem',fontSize:'1rem',fontWeight:800},
-      on:{click:()=>abrirEscaner({tipo:'empresa',mesKey})}},'📄 Escanear el resumen de la empresa con la cámara'),
-    compEmpresa.procesando?h('div',{style:{fontSize:'.8rem',color:'var(--acc)',marginTop:'.5rem',display:'flex',alignItems:'center',gap:'.6rem',flexWrap:'wrap'}},'🤖 Leyendo documento...',
-      h('button',{class:'btn btn-r btn-sm',on:{click:()=>{ compEmpresa.tok=0; compEmpresa.procesando=false; showAlert('Lectura cancelada'); rerender(); }}},'✕ Cancelar')):null,
+    h('div',{style:{fontSize:'.76rem',color:'var(--ink2)',marginBottom:'.3rem'}},'Documentos de la empresa que subiste antes. Ya no se suben: ahora se usa la plantilla.'),
     docsDelMes.length===0
       ? null
       : h('div',{style:{marginTop:'.6rem',display:'flex',flexDirection:'column',gap:'.4rem'}},
@@ -12125,7 +12326,7 @@ function renderComparativaEmpresaCard(mesKey){
               doc.uploadedAt?new Date(doc.uploadedAt).toLocaleString('es-ES'):'')
           ))
         ),
-    compEmpresa.resultado?renderComparativaResultadoInline(compEmpresa.resultado):null
+    (compEmpresa.resultado&&compEmpresa.mesKey===mesKey&&!compEmpresa.plantilla)?renderComparativaResultadoInline(compEmpresa.resultado):null
   );
 }
 
@@ -12192,13 +12393,13 @@ function acordeonNomina(key,titulo,hijo,abiertoPorDefecto){
 }
 function chipNomina(txt,bg,col){ return h('span',{style:{display:'inline-block',background:bg,color:col,borderRadius:'10px',padding:'.1rem .55rem',fontSize:'.7rem',fontWeight:800,margin:'.1rem .2rem .1rem 0'}},txt); }
 function estadoCicloNomina(mesKey,payslipsDelMes){
-  const doc=(S.empresaDocs||[]).filter(d=>d.mes===mesKey).sort((a,b)=>(b.uploadedAt||'').localeCompare(a.uploadedAt||''))[0];
+  const doc=docDePlantilla(mesKey)||(S.empresaDocs||[]).filter(d=>d.mes===mesKey).sort((a,b)=>(b.uploadedAt||'').localeCompare(a.uploadedAt||''))[0];
   let nDif=null;
   try{ if(doc&&doc.items&&doc.items.length){ const r=calcularResultadoComparativa(doc.items,periodoRangoDe(mesKey)); nDif=(r.rows||[]).filter(x=>Math.abs(x.diff)>=0.01).length; } }catch(e){}
   const V=['#dcfce7','#15803d'], A=['#fef3c7','#92400e'], R=['#fee2e2','#b91c1c'];
   const chips=[
     chipNomina('✔ Datos TimerPro',...V),
-    doc?chipNomina('✔ Documento empresa',...V):chipNomina('⏳ Documento empresa',...A),
+    doc?chipNomina('✔ Datos empresa',...V):chipNomina('⏳ Datos empresa',...A),
     payslipsDelMes.length?chipNomina('✔ Nómina real',...V):chipNomina('⏳ Nómina real',...A)
   ];
   if(nDif!==null) chips.push(nDif?chipNomina(nDif+' diferencia'+(nDif>1?'s':'')+' con la empresa',...R):chipNomina('✔ Sin diferencias',...V));
@@ -12213,13 +12414,13 @@ function tilesNomina(app){
     k(eur(imp),'Horas extra',fmtH(hrs)),k(eur(app.dieta||0),'Dietas'),k(eur((app.transporte||0)+(app.viajes||0)),'Viajes'),k(eur(totalPeriodo(app)),'Total calculado',(app.dias||0)+' jornadas'));
 }
 function documentosCicloNomina(mesKey,payslipsDelMes){
-  const doc=(S.empresaDocs||[]).filter(d=>d.mes===mesKey).sort((a,b)=>(b.uploadedAt||'').localeCompare(a.uploadedAt||''))[0];
+  const doc=docDePlantilla(mesKey)||(S.empresaDocs||[]).filter(d=>d.mes===mesKey).sort((a,b)=>(b.uploadedAt||'').localeCompare(a.uploadedAt||''))[0];
   const ps=payslipsDelMes[0];
   const fila=(ic,lab,nombre,ok)=>h('div',{style:{display:'flex',justifyContent:'space-between',gap:'.5rem',border:'1px solid var(--brd)',borderRadius:'var(--r2)',padding:'.45rem .6rem',margin:'.25rem .2rem',fontSize:'.8rem',background:'var(--surf)'}},
     h('span',{},ic+' '+lab+(nombre?' · ':''),nombre?h('b',{},nombre):null),
-    h('span',{style:{fontWeight:800,color:ok?'#15803d':'#92400e',whiteSpace:'nowrap'}},ok?'✔ subido':'⏳ pendiente'));
+    h('span',{style:{fontWeight:800,color:ok?'#15803d':'#92400e',whiteSpace:'nowrap'}},ok?((doc&&doc.fileName==='Plantilla manual')?'✔ rellenada':'✔ subido'):'⏳ pendiente'));
   return h('div',{},
-    fila('📎','Documento de la empresa',doc&&(doc.fileName||'subido'),!!doc),
+    fila('📎','Datos de la empresa',doc&&(doc.fileName||'subido'),!!doc),
     fila('🧾','Nómina real',ps&&(ps.fileName||'subida'),!!ps),
     h('div',{style:{fontSize:'.68rem',color:'var(--ink3)',margin:'.2rem .3rem .3rem'}},'Si algún dato cae fuera del ciclo 26→25, la app te lo pregunta antes de contarlo.'));
 }
@@ -12587,10 +12788,10 @@ async function compartirComparacionTexto(mesKey,texto){
 
 function renderComparacionDirectaCard(mesKey, app, payslipsDelMes){
   const docs=(S.empresaDocs||[]).filter(d=>d.mes===mesKey).sort((a,b)=>(b.uploadedAt||'').localeCompare(a.uploadedAt||''));
-  const doc=docs[0];
+  const doc=docDePlantilla(mesKey)||docs[0];
   const titulo=h('div',{class:'sec-title'},'⚖️ Comparación directa del ciclo · TimerPro frente a empresa');
   if(!doc) return h('div',{class:'card'},titulo,
-    h('div',{style:{fontSize:'.78rem',color:'var(--ink3)'}},'Sin documento de la empresa cargado para este ciclo. Súbelo en la zona naranja y aquí verás, concepto a concepto, qué cifras coinciden y cuáles no.'));
+    h('div',{style:{fontSize:'.78rem',color:'var(--ink3)'}},'Sin datos de la empresa para este ciclo. Rellena la plantilla en la zona naranja y aquí verás, concepto a concepto, qué cifras coinciden y cuáles no.'));
   let r=null;
   try{ r=(doc.items&&doc.items.length)?calcularResultadoComparativa(doc.items,periodoRangoDe(mesKey)):null; }catch(e){ r=null; }
   if(!r) r=doc.resultado;
@@ -13505,7 +13706,8 @@ function renderNominas(){
           )
     ),payslipsDelMes.length===0),
 
-      acordeonNomina('subirEmp','📎 Subir o ver el documento de la empresa',renderComparativaEmpresaCard(mesKey),!(S.empresaDocs||[]).some(d=>d.mes===mesKey))
+      acordeonNomina('subirEmp','📝 Plantilla de la empresa (datos del ciclo)',renderPlantillaEmpresa(mesKey),!plantillaTieneDatos(mesKey)),
+      (S.empresaDocs||[]).some(d=>d.mes===mesKey)?acordeonNomina('docsEmp','📎 Documentos de la empresa guardados',renderComparativaEmpresaDocsGuardados(mesKey),false):null
     ]),
 
     zonaNomina('#16a34a','③ COMPARACIÓN','TimerPro frente a la empresa y a la nómina real',[
@@ -15891,7 +16093,7 @@ async function importJSON(file){
     const text=await file.text();
     const data=JSON.parse(text);
     if(!confirm('¿Importar datos? Se reemplazarán los actuales.'))return;
-    adoptarAtrasos(data.atrasos);
+    adoptarAtrasos(data.atrasos); adoptarPlantillas(data.plantillaEmp);
     await Promise.all(Object.values(ST).filter(s=>s!=='snapshots').map(s=>dbClear(s)));
     for(const e of(data.entries||[]))await dbPut(ST.entries,e);
     for(const t of(data.tasks||[]))await dbPut(ST.tasks,t);
@@ -17393,6 +17595,7 @@ async function gdriveSaveData(data){
     precioHoraFestivaDefault: data.precioHoraFestivaDefault||0,
     tarifas: data.tarifas||{},
     atrasos: getAtrasosTodos(),
+    plantillaEmp: getPlantillasTodas(),
     exportedAt: new Date().toISOString()
   });
   const blob = new Blob([payload], {type:'application/json'});
@@ -18335,6 +18538,7 @@ function buildSyncData(){
     // localStorage de este aparato y nunca viajaban con la sincronización.
     tarifas: getTarifas()||{},
     atrasos: getAtrasosTodos(),
+    plantillaEmp: getPlantillasTodas(),
 
     activeWorkerId, activeCompanyId,
     worker:(()=>{const w=workers.find(x=>x.id===activeWorkerId)||workers[0]||{};
@@ -18452,7 +18656,7 @@ async function importDriveData(d, verifyMode){
       if(!tLocal.guardia && d.tarifas.guardia) tLocal.guardia=d.tarifas.guardia;
       saveTarifas(tLocal);
     }
-    adoptarAtrasos(d.atrasos);
+    adoptarAtrasos(d.atrasos); adoptarPlantillas(d.plantillaEmp);
     await loadData();
     syncStatus='ok';
     lastSync=new Date().toLocaleTimeString('es-ES');
@@ -18544,7 +18748,7 @@ function _mergeCamposJornada(l,r){
   return out;
 }
 async function mergeDriveData(d){
-  adoptarAtrasos(d&&d.atrasos);
+  adoptarAtrasos(d&&d.atrasos); adoptarPlantillas(d&&d.plantillaEmp);
   // Fusión de verdad, sin perder nada de ningún lado:
   // - Jornadas (entries): unión por fecha; si una fecha está en ambos lados,
   //   se completan los campos y fichajes de uno con los del otro (ver
