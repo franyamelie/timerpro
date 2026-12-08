@@ -31,12 +31,18 @@ if('caches' in window){caches.keys().then(function(k){k.forEach(function(c){cach
   window.tpRealShare=realShare;
   /* Documentos para imprimir: todo el texto en negro y en negrita, sin grises claros. Se añade a cualquier HTML que se imprime. */
   /* Negrita en todos los documentos (solo el grosor; colores y diseño no se tocan). */
+  /* Letras y números en gris -> negro (solo el texto; fondos, colores y diseño no se tocan). */
+  function esGris(r,g,b){var mx=Math.max(r,g,b),mn=Math.min(r,g,b);if(mx-mn>60)return false;var l=(r*299+g*587+b*114)/1000;return l>20&&l<175;}
+  function hexRgb(h){h=h.replace('#','');if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];return [parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)];}
   window.tpNegritaHtml=function(t){
-    return String(t)+'<style id="tp-negrita">td,th,div,span,p,li,b,strong,a,label,h1,h2,h3,h4,small{font-weight:700}</style>';
+    t=String(t).replace(/(^|[^-\w])(color\s*:\s*)(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})(?![0-9a-fA-F])/g,function(m,p,c,h){var x=hexRgb(h);return esGris(x[0],x[1],x[2])?p+c+'#000':m;});
+    return t+'<style id="tp-negrita">td,th,div,span,p,li,b,strong,a,label,h1,h2,h3,h4,small{font-weight:700}</style>';
   };
   window.tpNegritaDom=function(root){
     var a=root.querySelectorAll('*');
-    for(var i=0;i<a.length;i++){var e=a[i];if(+getComputedStyle(e).fontWeight<700)e.style.setProperty('font-weight','700','important');}
+    for(var i=0;i<a.length;i++){var e=a[i],cs=getComputedStyle(e);
+      if(+cs.fontWeight<700)e.style.setProperty('font-weight','700','important');
+      var m=(cs.color||'').match(/[\d.]+/g);if(m&&m.length>=3&&esGris(+m[0],+m[1],+m[2]))e.style.setProperty('color','#000','important');}
   };
 
   function tipoDe(nombre,mime){
@@ -336,7 +342,13 @@ if('caches' in window){caches.keys().then(function(k){k.forEach(function(c){cach
   var J=window.jspdf&&window.jspdf.jsPDF; if(!J||J.__tpNegrita)return;
   function W(){
     var d=Reflect.construct(J,arguments,J);
-    var oX=d.text,oD=d.setDrawColor;
+    var oX=d.text,oD=d.setDrawColor,oT=d.setTextColor;
+    if(oT) d.setTextColor=function(){var a=Array.prototype.slice.call(arguments),r=null;
+      if(typeof a[0]==='number'){r=(typeof a[1]==='number'&&typeof a[2]==='number')?[a[0],a[1],a[2]]:[a[0],a[0],a[0]];}
+      else if(typeof a[0]==='string'&&/^#?[0-9a-f]{6}$/i.test(a[0])){var h=a[0].replace('#','');r=[parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)];}
+      else if(Array.isArray(a[0])&&a[0].length>=3)r=a[0];
+      if(r){var mx=Math.max(r[0],r[1],r[2]),mn=Math.min(r[0],r[1],r[2]),l=(r[0]*299+r[1]*587+r[2]*114)/1000;if(mx-mn<=60&&l>20&&l<175){oT.call(d,0,0,0);return d;}}
+      oT.apply(d,a);return d;};
     if(oX&&oD&&d.getLineWidth&&d.getDrawColor&&d.getTextColor) d.text=function(t,x,y,opt,ang){
       var lw,dc,tc; try{lw=d.getLineWidth();dc=d.getDrawColor();tc=d.getTextColor();}catch(e){return oX.apply(d,arguments);}
       var o2=Object.assign({},(opt&&typeof opt==='object')?opt:{}); if(!o2.renderingMode)o2.renderingMode='fillThenStroke';
@@ -2112,7 +2124,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final88'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final90'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -12402,7 +12414,7 @@ function htmlPlantillaCuerpo(mesKey,modo){
     D.otros.forEach(x=>{ h+='<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:3px 5px">'+esc(x.concepto||'Sin concepto')+'</td><td style="padding:3px 5px;text-align:right">'+e(+x.importe||0)+'</td></tr>'; });
     h+='<tr style="background:#f0fdf4"><td style="padding:5px;font-weight:800">TOTAL OTROS</td><td style="padding:5px;text-align:right;font-weight:800">'+e(D.totalOtros)+'</td></tr></table>';
   }
-  h+='<table style="width:100%;border-collapse:collapse;margin-top:12px;border:2px solid #16a34a;font-family:Arial,sans-serif;font-size:12px"><tr><td style="padding:5px 8px;font-weight:700">Suma total de extras del ciclo</td><td style="padding:5px 8px;text-align:right;font-weight:700">'+e(D.totalDias)+'</td></tr><tr><td style="padding:5px 8px;font-weight:700">Suma total de atrasos y gratificaciones</td><td style="padding:5px 8px;text-align:right;font-weight:700">'+e(D.totalOtros)+'</td></tr><tr style="background:#16a34a;color:#fff"><td style="padding:6px 8px;font-weight:800;font-size:13px">SUMA TOTAL DE TODO</td><td style="padding:6px 8px;text-align:right;font-weight:800;font-size:13px">'+e(Math.round((D.totalDias+D.totalOtros)*100)/100)+'</td></tr></table>';
+  h+='<table style="width:100%;border-collapse:collapse;margin-top:12px;border:2px solid #16a34a;font-family:Arial,sans-serif;font-size:12px"><tr><td style="padding:5px 8px;font-weight:700">Suma total de extras del ciclo</td><td style="padding:5px 8px;text-align:right;font-weight:700">'+e(D.totalDias)+'</td></tr><tr><td style="padding:5px 8px;font-weight:700">Suma total de atrasos y gratificaciones</td><td style="padding:5px 8px;text-align:right;font-weight:700">'+e(D.totalOtros)+'</td></tr><tr style="background:#16a34a;color:#000"><td style="padding:6px 8px;font-weight:800;font-size:13px">SUMA TOTAL DE TODO</td><td style="padding:6px 8px;text-align:right;font-weight:800;font-size:13px">'+e(Math.round((D.totalDias+D.totalOtros)*100)/100)+'</td></tr></table>';
   return h;
 }
 function htmlPlantillaCompleto(mesKey,modo){
