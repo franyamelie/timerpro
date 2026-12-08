@@ -29,6 +29,15 @@ if('caches' in window){caches.keys().then(function(k){k.forEach(function(c){cach
   var realOpen=window.open;
   var pdfjsP=null;
   window.tpRealShare=realShare;
+  /* Documentos para imprimir: todo el texto en negro y en negrita, sin grises claros. Se añade a cualquier HTML que se imprime. */
+  /* Negrita en todos los documentos (solo el grosor; colores y diseño no se tocan). */
+  window.tpNegritaHtml=function(t){
+    return String(t)+'<style id="tp-negrita">td,th,div,span,p,li,b,strong,a,label,h1,h2,h3,h4,small{font-weight:700}</style>';
+  };
+  window.tpNegritaDom=function(root){
+    var a=root.querySelectorAll('*');
+    for(var i=0;i<a.length;i++){var e=a[i];if(+getComputedStyle(e).fontWeight<700)e.style.setProperty('font-weight','700','important');}
+  };
 
   function tipoDe(nombre,mime){
     nombre=String(nombre||'').toLowerCase();mime=String(mime||'').toLowerCase();
@@ -285,7 +294,7 @@ if('caches' in window){caches.keys().then(function(k){k.forEach(function(c){cach
         var tit=(f&&/width=600/.test(f))?'Jornada':((f&&/width=700/.test(f))?'Comparativa':'Informe');
         var mostrar=function(){
           if(mostrado)return;mostrado=true;
-          var blob=new Blob([trozos.join('')],{type:'text/html;charset=utf-8'});
+          var blob=new Blob([window.tpNegritaHtml(trozos.join(''))],{type:'text/html;charset=utf-8'});
           prev({titulo:tit,tipo:'html',blob:blob,nombre:'TimerPro_'+tit.toLowerCase()+'.html'}).catch(function(){});
         };
         var st={closed:false,focus:function(){},blur:function(){},print:function(){},close:function(){},eval:function(){},addEventListener:function(){},
@@ -321,6 +330,27 @@ if('caches' in window){caches.keys().then(function(k){k.forEach(function(c){cach
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script id="tp-pdf-negro">
+/* PDF: texto algo más grueso (relleno + contorno fino del MISMO color del texto). No cambia colores ni diseño. */
+(function(){try{
+  var J=window.jspdf&&window.jspdf.jsPDF; if(!J||J.__tpNegrita)return;
+  function W(){
+    var d=Reflect.construct(J,arguments,J);
+    var oX=d.text,oD=d.setDrawColor;
+    if(oX&&oD&&d.getLineWidth&&d.getDrawColor&&d.getTextColor) d.text=function(t,x,y,opt,ang){
+      var lw,dc,tc; try{lw=d.getLineWidth();dc=d.getDrawColor();tc=d.getTextColor();}catch(e){return oX.apply(d,arguments);}
+      var o2=Object.assign({},(opt&&typeof opt==='object')?opt:{}); if(!o2.renderingMode)o2.renderingMode='fillThenStroke';
+      try{ oD.call(d,tc); d.setLineWidth(0.08); oX.call(d,t,x,y,o2); }
+      finally{ try{ d.setLineWidth(lw); oD.call(d,dc);}catch(e){} }
+      return d;
+    };
+    return d;
+  }
+  Object.getOwnPropertyNames(J).forEach(function(k){if(k!=='length'&&k!=='name'&&k!=='prototype'){try{Object.defineProperty(W,k,Object.getOwnPropertyDescriptor(J,k));}catch(e){}}});
+  W.prototype=J.prototype; W.__tpNegrita=true;
+  window.jspdf.jsPDF=W;
+}catch(e){}})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -2082,7 +2112,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final84'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final88'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -11817,7 +11847,7 @@ function htmlComparativaDiferencias(r){
       defs.forEach(([lb,k,hk])=>{
         const a=row.tp[k]||0,b=row.emp[k]||0; if(Math.abs(a-b)<0.009) return;
         const ta=(hk&&row.tp[hk]?fh(row.tp[hk]):'')+(a?eurf(a):'—'), tb=(hk&&row.emp[hk]?fh(row.emp[hk]):'')+(b?eurf(b):'—');
-        h+='<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:3px 8px 3px 16px">'+lb+'</td><td style="padding:3px 6px;text-align:right">'+ta+'</td><td style="padding:3px 6px;text-align:right">'+tb+'</td><td style="padding:3px 8px;text-align:right;font-weight:800;color:'+(b-a>0?'#16a34a':'#dc2626')+'">'+sg(Math.round((b-a)*100)/100)+'</td></tr>';
+        h+='<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:3px 8px 3px 16px">'+lb+'</td><td style="padding:3px 6px;text-align:right">'+ta+'</td><td style="padding:3px 6px;text-align:right">'+tb+'</td><td style="padding:3px 8px;text-align:right;font-weight:800;color:'+(b-a>0?'#1d4ed8':'#dc2626')+'">'+sg(Math.round((b-a)*100)/100)+'</td></tr>';
       });
     });
     h+='</table>';
@@ -11840,7 +11870,7 @@ function htmlComparativaTabla(r){
   const fh=v=>v?(String(v).replace('.',',')+'h'):'';
   const diffStr=v=>{
     if(Math.abs(v)<0.009) return '<span style="color:#16a34a;font-weight:700">✅ —</span>';
-    return '<span style="color:#dc2626;font-weight:800">⚠ '+(v>0?'+':'')+v.toFixed(2).replace('.',',')+'€</span>';
+    return '<span style="color:'+(v>0?'#1d4ed8':'#dc2626')+';font-weight:800">⚠ '+(v>0?'+':'')+v.toFixed(2).replace('.',',')+'€</span>';
   };
   const sub=(label,tpv,empv)=>{
     if(!tpv && !empv) return '';
@@ -11872,7 +11902,7 @@ function htmlComparativaResumen(r){
   const eurf=v=>(v||0).toFixed(2).replace('.',',')+'€';
   const diffStr=v=>{
     if(Math.abs(v)<0.009) return '<span style="color:#16a34a;font-weight:700">—</span>';
-    return '<span style="color:#dc2626;font-weight:800">'+(v>0?'+':'')+v.toFixed(2).replace('.',',')+'€</span>';
+    return '<span style="color:'+(v>0?'#1d4ed8':'#dc2626')+';font-weight:800">'+(v>0?'+':'')+v.toFixed(2).replace('.',',')+'€</span>';
   };
   const fila=(label,tp,emp)=>'<tr><td style="padding:5px 14px;font-weight:600">'+label+'</td>'
     +'<td style="padding:5px 14px;text-align:right">'+eurf(tp)+'</td>'
@@ -11995,6 +12025,7 @@ async function compartirComparativaComoImagen(opt){
     wrap.style.cssText='position:fixed;top:0;left:0;z-index:99999;opacity:0.01;pointer-events:none;';
     wrap.innerHTML=html;
     document.body.appendChild(wrap);
+    try{ if(window.tpNegritaDom) window.tpNegritaDom(wrap); }catch(e){}
     await new Promise(res=>setTimeout(res,200));
     const canvas=await html2canvas(wrap.firstChild,{scale:2,useCORS:true,allowTaint:true,backgroundColor:'#ffffff',logging:false});
     document.body.removeChild(wrap);
@@ -12242,7 +12273,7 @@ function htmlComparativaOtros(r){
   const o=r&&r.otros; if(!o||(!o.emp.length&&!o.tp.length)) return '';
   const eurf=v=>(v||0).toFixed(2).replace('.',',')+'€';
   const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-  const diffStr=v=>Math.abs(v)<0.009?'<span style="color:#16a34a;font-weight:700">—</span>':'<span style="color:#dc2626;font-weight:800">'+(v>0?'+':'')+v.toFixed(2).replace('.',',')+'€</span>';
+  const diffStr=v=>Math.abs(v)<0.009?'<span style="color:#16a34a;font-weight:700">—</span>':'<span style="color:'+(v>0?'#1d4ed8':'#dc2626')+';font-weight:800">'+(v>0?'+':'')+v.toFixed(2).replace('.',',')+'€</span>';
   const R=v=>Math.round(v*100)/100;
   const lista=(tit,l)=>l.length?('<tr style="background:#f1f5f9"><td colspan="2" style="padding:4px 14px;font-weight:700;font-size:10.5px">'+tit+'</td></tr>'+l.map(x=>'<tr><td style="padding:3px 14px 3px 24px">'+esc(x[0])+'</td><td style="padding:3px 14px;text-align:right">'+eurf(x[1])+'</td></tr>').join('')):'';
   let h='<div style="border:2px solid #1e293b;border-radius:6px;overflow:hidden;margin-top:14px">';
@@ -12356,7 +12387,7 @@ function htmlPlantillaCuerpo(mesKey,modo){
   const D=plDatos(mesKey,modo), e=v=>(v||0).toFixed(2).replace('.',',')+'€', n=(v,m)=>v?(String(v).replace('.',',')+(m?'*':'')):'', a=(v,m)=>v?(e(v)+(m?'*':'')):'', esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const hayMod=D.filas.some(x=>x.modTxt);
   let h='<table style="width:100%;border-collapse:collapse;font-family:Arial,sans-serif;font-size:10.5px">';
-  h+='<tr class="pl-claro" style="background:#1e293b;color:#fff"><th style="padding:4px 5px;text-align:left">Día</th><th style="padding:4px 3px">Extra h</th><th style="padding:4px 3px">Noct. h</th><th style="padding:4px 3px">Fest. h</th><th style="padding:4px 3px">Dieta</th><th style="padding:4px 3px">Coche</th><th style="padding:4px 3px">Camión</th><th style="padding:4px 3px">Otro</th><th style="padding:4px 5px;text-align:right">Total</th></tr>';
+  h+='<tr style="background:#1e293b;color:#fff"><th style="padding:4px 5px;text-align:left">Día</th><th style="padding:4px 3px">Extra h</th><th style="padding:4px 3px">Noct. h</th><th style="padding:4px 3px">Fest. h</th><th style="padding:4px 3px">Dieta</th><th style="padding:4px 3px">Coche</th><th style="padding:4px 3px">Camión</th><th style="padding:4px 3px">Otro</th><th style="padding:4px 5px;text-align:right">Total</th></tr>';
   D.filas.forEach((x,i)=>{
     const tiene=x.total>0||x.ext||x.noc||x.fes;
     h+='<tr style="background:'+(tiene?'#dcfce7':(i%2?'#f1f5f9':'#fff'))+';border-bottom:1px solid #e2e8f0"><td style="padding:3px 5px;font-weight:700;white-space:nowrap">'+x.fecha.slice(8)+'/'+x.fecha.slice(5,7)+' '+cap(wday(x.fecha)).slice(0,3)+'</td>'
@@ -12371,12 +12402,12 @@ function htmlPlantillaCuerpo(mesKey,modo){
     D.otros.forEach(x=>{ h+='<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:3px 5px">'+esc(x.concepto||'Sin concepto')+'</td><td style="padding:3px 5px;text-align:right">'+e(+x.importe||0)+'</td></tr>'; });
     h+='<tr style="background:#f0fdf4"><td style="padding:5px;font-weight:800">TOTAL OTROS</td><td style="padding:5px;text-align:right;font-weight:800">'+e(D.totalOtros)+'</td></tr></table>';
   }
-  h+='<table style="width:100%;border-collapse:collapse;margin-top:12px;border:2px solid #16a34a;font-family:Arial,sans-serif;font-size:12px"><tr><td style="padding:5px 8px;font-weight:700">Suma total de extras del ciclo</td><td style="padding:5px 8px;text-align:right;font-weight:700">'+e(D.totalDias)+'</td></tr><tr><td style="padding:5px 8px;font-weight:700">Suma total de atrasos y gratificaciones</td><td style="padding:5px 8px;text-align:right;font-weight:700">'+e(D.totalOtros)+'</td></tr><tr style="background:#16a34a;color:#000"><td style="padding:6px 8px;font-weight:800;font-size:13px">SUMA TOTAL DE TODO</td><td style="padding:6px 8px;text-align:right;font-weight:800;font-size:13px">'+e(Math.round((D.totalDias+D.totalOtros)*100)/100)+'</td></tr></table>';
+  h+='<table style="width:100%;border-collapse:collapse;margin-top:12px;border:2px solid #16a34a;font-family:Arial,sans-serif;font-size:12px"><tr><td style="padding:5px 8px;font-weight:700">Suma total de extras del ciclo</td><td style="padding:5px 8px;text-align:right;font-weight:700">'+e(D.totalDias)+'</td></tr><tr><td style="padding:5px 8px;font-weight:700">Suma total de atrasos y gratificaciones</td><td style="padding:5px 8px;text-align:right;font-weight:700">'+e(D.totalOtros)+'</td></tr><tr style="background:#16a34a;color:#fff"><td style="padding:6px 8px;font-weight:800;font-size:13px">SUMA TOTAL DE TODO</td><td style="padding:6px 8px;text-align:right;font-weight:800;font-size:13px">'+e(Math.round((D.totalDias+D.totalOtros)*100)/100)+'</td></tr></table>';
   return h;
 }
 function htmlPlantillaCompleto(mesKey,modo){
   const rg=periodoRangoDe(mesKey);
-  return '<div class="pl-doc"><style>.pl-doc td,.pl-doc th,.pl-doc div{font-weight:700}@media print{.pl-claro,.pl-claro *{color:#000!important;background:transparent!important}.pl-doc td,.pl-doc th,.pl-doc div,.pl-doc b{color:#000!important;-webkit-text-stroke:.3px #000}}</style><div style="display:flex;justify-content:space-between;margin-bottom:10px;border-bottom:2px solid #1e293b;padding-bottom:8px;font-family:Arial,sans-serif"><div><div style="font-size:16px;font-weight:800">TimerPro — '+(modo==='tp'?'Plantilla automática (mis jornadas)':'Datos de la empresa')+'</div><div style="font-size:10px;color:#000;margin-top:2px">'+periodoLabel(mesKey)+' · Generado: '+dlbl(today())+'</div></div><div style="font-size:10px;text-align:right;color:#000">Período:<br><b>'+dlbl(rg.inicio)+'</b><br>al<br><b>'+dlbl(rg.fin)+'</b></div></div>'+htmlPlantillaCuerpo(mesKey,modo)+'</div>';
+  return '<div style="display:flex;justify-content:space-between;margin-bottom:10px;border-bottom:2px solid #1e293b;padding-bottom:8px;font-family:Arial,sans-serif"><div><div style="font-size:16px;font-weight:800">TimerPro — '+(modo==='tp'?'Plantilla automática (mis jornadas)':'Datos de la empresa')+'</div><div style="font-size:10px;color:#475569;margin-top:2px">'+periodoLabel(mesKey)+' · Generado: '+dlbl(today())+'</div></div><div style="font-size:10px;text-align:right;color:#475569">Período:<br><b>'+dlbl(rg.inicio)+'</b><br>al<br><b>'+dlbl(rg.fin)+'</b></div></div>'+htmlPlantillaCuerpo(mesKey,modo);
 }
 function plPDF(mesKey,imprimir,modo){
   const html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>'+plTitulo(modo)+' '+periodoLabel(mesKey)+'</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:12px;color:#1e293b;padding:20px}@media print{body{padding:10px}}</style></head><body>'+htmlPlantillaCompleto(mesKey,modo)+'</body></html>';
@@ -17443,7 +17474,7 @@ async function exportPDF(){
   overlay.appendChild(iframe);
   document.body.appendChild(overlay);
   iframe.contentDocument.open();
-  iframe.contentDocument.write(html);
+  iframe.contentDocument.write(window.tpNegritaHtml?window.tpNegritaHtml(html):html);
   iframe.contentDocument.close();
 }
 
