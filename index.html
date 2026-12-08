@@ -2082,7 +2082,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final71'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final72'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -12265,7 +12265,7 @@ function plRefrescarDia(mesKey,fecha){
   const P=getPlantilla(mesKey); const d=P.dias[fecha];
   const c=document.getElementById('pl-d-'+fecha);
   if(c){
-    c.style.background=dayHasQty(d)?'rgba(34,197,94,.12)':'transparent';
+    c.style.background=dayHasQty(d)?'rgba(34,197,94,.42)':'transparent'; c.style.borderColor=dayHasQty(d)?'#16a34a':'var(--brd)';
     c.querySelectorAll('input[data-pk]').forEach(i=>{ const v=d&&+d[i.getAttribute('data-pk')]; i.value=v>0?String(v):''; i.style.borderColor=v>0?'#ea580c':'var(--brd)'; i.style.background=v>0?'#fff7ed':'var(--surf)'; });
     c.querySelectorAll('input[data-qk]').forEach(i=>{ const v=d&&+d[i.getAttribute('data-qk')]; if(document.activeElement!==i) i.value=v>0?String(v):''; });
     c.querySelectorAll('button[data-tk]').forEach(b=>{ const on=d&&+d[b.getAttribute('data-tk')]>0; b.className='btn btn-sm '+(on?'btn-g':'btn-gh'); });
@@ -12415,7 +12415,7 @@ function renderPlantillaEmpresa(mesKey){
     const lbl=fecha.slice(8)+'/'+fecha.slice(5,7)+' · '+cap(wday(fecha));
     const otro=h('input',{type:'number',inputmode:'decimal',step:'0.01',min:'0',placeholder:'0',value:d&&+d.otro>0?String(d.otro):'',style:inpSt(false),on:{change:ev=>plSet(mesKey,fecha,'otro',ev.target.value)}}); otro.setAttribute('data-qk','otro');
     const t0=plTotalDia(mesKey,fecha);
-    return h('div',{id:'pl-d-'+fecha,style:{border:'1px solid var(--brd)',borderRadius:'var(--r2)',padding:'.45rem .5rem',margin:'.3rem 0',background:dayHasQty(d)?'rgba(34,197,94,.12)':'transparent'}},
+    return h('div',{id:'pl-d-'+fecha,style:{border:'1px solid '+(dayHasQty(d)?'#16a34a':'var(--brd)'),borderRadius:'var(--r2)',padding:'.45rem .5rem',margin:'.3rem 0',background:dayHasQty(d)?'rgba(34,197,94,.42)':'transparent'}},
       h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'.3rem'}},h('b',{style:{fontSize:'.85rem'}},lbl),h('b',{id:'pl-t-'+fecha,style:{fontSize:'.85rem'}},t0>0?eur(t0):'')),
       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:'.4rem'}},
         bloque('Extra h','ext',fecha,false),bloque('Noct. h','noc',fecha,false),bloque('Fest. h','fes',fecha,false),
