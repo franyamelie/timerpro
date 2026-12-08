@@ -2082,7 +2082,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final78'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final79'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -12666,7 +12666,7 @@ function documentosCicloNomina(mesKey,payslipsDelMes){
     return h('div',{style:{width:'100%',marginTop:'.3rem'}},
       h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'.68rem',color:'var(--ink2)',marginBottom:'.15rem'}},h('span',{},etq),h('b',{style:{color:col}},pc+'%')),
       h('div',{style:{height:'9px',borderRadius:'6px',background:'var(--surf2)',overflow:'hidden',border:'1px solid var(--brd)'}},h('div',{style:{height:'100%',width:pc+'%',background:col,borderRadius:'6px'}}))); };
-  const cuenta=modo=>{ try{ const D=plDatos(mesKey,modo); const n=D.filas.filter(x=>x.total>0||x.ext||x.noc||x.fes).length; return {n,t:D.filas.length}; }catch(e){ return {n:0,t:0}; } };
+  const cuenta=modo=>{ try{ const D=plDatos(mesKey,modo); let u=-1; D.filas.forEach((x,i)=>{ if(x.total>0||x.ext||x.noc||x.fes) u=i; }); return {n:u+1,t:D.filas.length}; }catch(e){ return {n:0,t:0}; } };
   const cM=cuenta('emp'), cA=cuenta('tp');
   const fila=(ic,lab,nombre,ok,bar)=>h('div',{style:{display:'flex',flexWrap:'wrap',justifyContent:'space-between',gap:'.5rem',border:'1px solid var(--brd)',borderRadius:'var(--r2)',padding:'.45rem .6rem',margin:'.25rem .2rem',fontSize:'.8rem',background:'var(--surf)'}},
     h('span',{},ic+' '+lab+(nombre?' · ':''),nombre?h('b',{},nombre):null),
@@ -12677,9 +12677,9 @@ function documentosCicloNomina(mesKey,payslipsDelMes){
     h('span',{},ic+' '+lab+' · ',h('b',{},nombre)),
     h('span',{style:{fontWeight:800,color:'#15803d',whiteSpace:'nowrap'}},'✔ automática'),bar||null);
   return h('div',{},
-    fila('📎','Datos de la empresa',doc&&(doc.fileName||'subido'),!!doc,barra(cM.n,cM.t,'Plantilla manual: '+cM.n+' de '+cM.t+' días del ciclo con datos')),
+    fila('📎','Datos de la empresa',doc&&(doc.fileName||'subido'),!!doc,barra(cM.n,cM.t,'Plantilla manual: '+cM.n+' de '+cM.t+' días del ciclo (hasta el último con datos)')),
     fila('🧾','Nómina real',ps&&(ps.fileName||'subida'),!!ps,barra(ps?1:0,1,ps?'Nómina subida':'Nómina sin subir')),
-    filaAuto('🤖','Plantilla automática de TimerPro','Se rellena sola con tus jornadas','plAuto',barra(cA.n,cA.t,'Plantilla automática: '+cA.n+' de '+cA.t+' días del ciclo con datos')),
+    filaAuto('🤖','Plantilla automática de TimerPro','Se rellena sola con tus jornadas','plAuto',barra(cA.n,cA.t,'Plantilla automática: '+cA.n+' de '+cA.t+' días del ciclo (hasta el último con datos)')),
     filaAuto('⚖️','Comparativa entre plantillas','Empresa y TimerPro','compPl'),
     h('div',{style:{fontSize:'.68rem',color:'var(--ink3)',margin:'.2rem .3rem .3rem'}},'Si algún dato cae fuera del ciclo 26→25, la app te lo pregunta antes de contarlo.'));
 }
@@ -18000,6 +18000,8 @@ async function tpLeeEstado(){
   pon('cfg:taskTypes',getTaskTypes()||[]);
   pon('cfg:precios',{dieta:S.dietaDefault||0,normal:S.precioHoraNormalDefault||0,extra:S.precioHoraExtraDefault||0,nocturna:S.precioHoraNocturnaDefault||0,festiva:S.precioHoraFestivaDefault||0});
   pon('cfg:tarifas',getTarifas()||{});
+  /* Plantilla de la empresa y atrasos: solo se publican si este aparato tiene datos, para que un aparato vacío no pise al que sí los tiene. */
+  try{ var _pl=getPlantillasTodas(); if(Object.keys(_pl).length)pon('cfg:plantillaEmp',_pl); var _at=getAtrasosTodos(); if(Object.keys(_at).length)pon('cfg:atrasos',_at); }catch(e){}
   return f;
 }
 function tpTextoPct(){
@@ -18099,6 +18101,8 @@ async function tpAplica(filas){
           localStorage.setItem('dietaDefault',S.dietaDefault);localStorage.setItem('precioHoraNormalDefault',S.precioHoraNormalDefault);localStorage.setItem('precioHoraExtraDefault',S.precioHoraExtraDefault);localStorage.setItem('precioHoraNocturnaDefault',S.precioHoraNocturnaDefault);localStorage.setItem('precioHoraFestivaDefault',S.precioHoraFestivaDefault);
         }
         else if(cl==='tarifas'){saveTarifas(d||{});}
+        else if(cl==='plantillaEmp'){ if(d&&typeof d==='object')localStorage.setItem('tp_plantilla_emp',JSON.stringify(d)); }
+        else if(cl==='atrasos'){ if(d&&typeof d==='object')localStorage.setItem('tp_atrasos',JSON.stringify(d)); }
         continue;
       }
       if(pre==='e'){
