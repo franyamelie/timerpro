@@ -2082,7 +2082,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final76'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final78'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -12447,14 +12447,14 @@ function renderPlantillaAuto(mesKey){
   const D=tpFilas(mesKey);
   const sumas={ciclo:D.totalDias,otros:D.totalOtros,total:Math.round((D.totalDias+D.totalOtros)*100)/100};
   const nDias=D.filas.filter(x=>x.total>0||x.ext||x.noc||x.fes).length;
-  const ro=(v)=>({width:'100%',minWidth:0,padding:'.35rem .25rem',fontSize:'.85rem',border:'1px solid var(--brd)',borderRadius:'8px',background:'var(--surf2)',color:'var(--ink)'});
+  const ro=(v)=>({width:'100%',minWidth:0,padding:'.35rem .25rem',fontSize:'.85rem',border:'1px solid var(--brd)',borderRadius:'8px',background:'#ffffff',color:'#000000',fontWeight:800});
   const inp=(v,ph)=>h('input',{type:'text',readOnly:true,tabIndex:-1,value:v?String(v).replace('.',','):'',placeholder:ph||'0',style:ro()});
   const si=(on,ico)=>h('div',{style:{width:'100%',padding:'.35rem .2rem',fontSize:'.78rem',fontWeight:800,textAlign:'center',borderRadius:'8px',background:on?'#22c55e':'var(--surf2)',color:on?'#fff':'var(--ink3)',border:'1px solid var(--brd)'}},on?ico+' Sí':ico+' —');
   const bloque=(etq,a,b)=>h('div',{style:{display:'flex',flexDirection:'column',gap:'.15rem'}},h('span',{style:{fontSize:'.62rem',color:'var(--ink3)'}},etq),h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'.3rem'}},a,b));
   const dia=x=>{
     const tiene=x.total>0||x.ext||x.noc||x.fes;
     return h('div',{style:{border:'1px solid '+(tiene?'#16a34a':'var(--brd)'),borderRadius:'var(--r2)',padding:'.45rem .5rem',margin:'.3rem 0',background:tiene?'rgba(34,197,94,.42)':'transparent'}},
-      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'.3rem'}},h('b',{style:{fontSize:'.85rem'}},x.fecha.slice(8)+'/'+x.fecha.slice(5,7)+' · '+cap(wday(x.fecha))),h('b',{style:{fontSize:'.85rem'}},x.total>0?eur(x.total):'')),
+      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'.3rem'}},h('b',{style:{fontSize:'.85rem'}},x.fecha.slice(8)+'/'+x.fecha.slice(5,7)+' · '+cap(wday(x.fecha))),h('b',{style:{fontSize:'.85rem',color:'#000'}},x.total>0?eur(x.total):'')),
       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:'.4rem'}},
         bloque('Extra h · precio €',inp(x.ext),inp(x.pr.ext)),bloque('Noct. h · precio €',inp(x.noc),inp(x.pr.noc)),bloque('Fest. h · precio €',inp(x.fes),inp(x.pr.fes)),
         bloque('Dieta · precio €',si(x.dieta>0,'🍽'),inp(x.dieta)),bloque('Viaje coche · precio €',si(x.coche>0,'🚗'),inp(x.coche)),bloque('Viaje camión · precio €',si(x.camion>0,'🚛'),inp(x.camion)),
@@ -12502,7 +12502,7 @@ function renderPlantillaEmpresa(mesKey){
   const dias=dateRangeArray(rg.inicio,rg.fin);
   const B=plPrecios();
   const tt=plantillaTotales(mesKey);
-  const inpSt=(mod)=>({width:'100%',minWidth:0,padding:'.35rem .25rem',fontSize:'.85rem',border:'1px solid '+(mod?'#ea580c':'var(--brd)'),borderRadius:'8px',background:mod?'#fff7ed':'var(--surf)',color:'var(--ink)'});
+  const inpSt=(mod)=>({width:'100%',minWidth:0,padding:'.35rem .25rem',fontSize:'.85rem',border:'1px solid '+(mod?'#ea580c':'var(--brd)'),borderRadius:'8px',background:mod?'#fff7ed':'#ffffff',color:'#000000',fontWeight:800});
   const precio=(fecha,k)=>{ const d=P.dias[fecha]||{}; const v=+d[PL_PK[k]]; const i=h('input',{type:'number',inputmode:'decimal',step:'0.01',min:'0',placeholder:String(B[k]),value:v>0?String(v):'',title:'Precio solo para este día (vacío = precio de Tarifas: '+B[k]+' €)',style:inpSt(v>0),on:{change:ev=>plSet(mesKey,fecha,PL_PK[k],ev.target.value)}}); i.setAttribute('data-pk',PL_PK[k]); return i; };
   const cant=(fecha,k)=>{ const d=P.dias[fecha]||{}; const v=+d[k]; const i=h('input',{type:'number',inputmode:'decimal',step:'0.5',min:'0',placeholder:'0',value:v>0?String(v):'',style:inpSt(false),on:{change:ev=>plSet(mesKey,fecha,k,ev.target.value)}}); i.setAttribute('data-qk',k); return i; };
   const tog=(fecha,k,etq)=>{ const d=P.dias[fecha]||{}; const b=h('button',{type:'button',class:'btn btn-sm '+(+d[k]>0?'btn-g':'btn-gh'),style:{width:'100%',padding:'.35rem .2rem',fontSize:'.78rem'},on:{click:()=>{ const on=!(+(getPlantilla(mesKey).dias[fecha]||{})[k]>0); plSet(mesKey,fecha,k,on?1:0); }}},etq); b.setAttribute('data-tk',k); return b; };
@@ -12515,15 +12515,15 @@ function renderPlantillaEmpresa(mesKey){
     const otro=h('input',{type:'number',inputmode:'decimal',step:'0.01',min:'0',placeholder:'0',value:d&&+d.otro>0?String(d.otro):'',style:inpSt(false),on:{change:ev=>plSet(mesKey,fecha,'otro',ev.target.value)}}); otro.setAttribute('data-qk','otro');
     const t0=plTotalDia(mesKey,fecha);
     return h('div',{id:'pl-d-'+fecha,style:{border:'1px solid '+(dayHasQty(d)?'#16a34a':'var(--brd)'),borderRadius:'var(--r2)',padding:'.45rem .5rem',margin:'.3rem 0',background:dayHasQty(d)?'rgba(34,197,94,.42)':'transparent'}},
-      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'.3rem'}},h('b',{style:{fontSize:'.85rem'}},lbl),h('b',{id:'pl-t-'+fecha,style:{fontSize:'.85rem'}},t0>0?eur(t0):'')),
+      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'.3rem'}},h('b',{style:{fontSize:'.85rem'}},lbl),h('b',{id:'pl-t-'+fecha,style:{fontSize:'.85rem',color:'#000'}},t0>0?eur(t0):'')),
       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:'.4rem'}},
         bloque('Extra h','ext',fecha,false),bloque('Noct. h','noc',fecha,false),bloque('Fest. h','fes',fecha,false),
         bloque('Dieta','dieta',fecha,true),bloque('Viaje coche','coche',fecha,true),bloque('Viaje camión','camion',fecha,true),
         h('div',{style:{display:'flex',flexDirection:'column',gap:'.15rem'}},h('span',{style:{fontSize:'.62rem',color:'var(--ink3)'}},'Otro € (importe)'),otro)));
   };
   const otrosFila=x=>h('div',{style:{display:'grid',gridTemplateColumns:'1fr 5.5rem auto',gap:'.3rem',alignItems:'center',margin:'.25rem 0'}},
-    h('input',{type:'text',placeholder:'Concepto (atrasos, gratificación…)',value:x.concepto||'',style:{minWidth:0,padding:'.4rem',fontSize:'.85rem',border:'1px solid var(--brd)',borderRadius:'8px',background:'var(--surf)',color:'var(--ink)'},on:{change:ev=>plSetOtro(mesKey,x.id,'concepto',ev.target.value)}}),
-    h('input',{type:'number',inputmode:'decimal',step:'0.01',placeholder:'€',value:x.importe?String(x.importe):'',style:{minWidth:0,padding:'.4rem',fontSize:'.85rem',border:'1px solid var(--brd)',borderRadius:'8px',background:'var(--surf)',color:'var(--ink)'},on:{change:ev=>plSetOtro(mesKey,x.id,'importe',ev.target.value)}}),
+    h('input',{type:'text',placeholder:'Concepto (atrasos, gratificación…)',value:x.concepto||'',style:{minWidth:0,padding:'.4rem',fontSize:'.85rem',border:'1px solid var(--brd)',borderRadius:'8px',background:'#ffffff',color:'#000000',fontWeight:800},on:{change:ev=>plSetOtro(mesKey,x.id,'concepto',ev.target.value)}}),
+    h('input',{type:'number',inputmode:'decimal',step:'0.01',placeholder:'€',value:x.importe?String(x.importe):'',style:{minWidth:0,padding:'.4rem',fontSize:'.85rem',border:'1px solid var(--brd)',borderRadius:'8px',background:'#ffffff',color:'#000000',fontWeight:800},on:{change:ev=>plSetOtro(mesKey,x.id,'importe',ev.target.value)}}),
     h('button',{class:'btn btn-r btn-sm',on:{click:()=>{ const Q=getPlantilla(mesKey); Q.otros=Q.otros.filter(o=>o.id!==x.id); savePlantilla(mesKey,Q); compEmpresa.resultado=null; rerender(); }}},'✕'));
   return h('div',{class:'card'},
     h('div',{class:'sec-title'},'📝 Plantilla de la empresa · '+periodoLabel(mesKey)),
@@ -12662,17 +12662,24 @@ function tilesNomina(app){
 function documentosCicloNomina(mesKey,payslipsDelMes){
   const doc=docDePlantilla(mesKey)||(S.empresaDocs||[]).filter(d=>d.mes===mesKey).sort((a,b)=>(b.uploadedAt||'').localeCompare(a.uploadedAt||''))[0];
   const ps=payslipsDelMes[0];
-  const fila=(ic,lab,nombre,ok)=>h('div',{style:{display:'flex',justifyContent:'space-between',gap:'.5rem',border:'1px solid var(--brd)',borderRadius:'var(--r2)',padding:'.45rem .6rem',margin:'.25rem .2rem',fontSize:'.8rem',background:'var(--surf)'}},
+  const barra=(n,t,etq)=>{ const pc=t>0?Math.round(n*100/t):0; const col=pc>=100?'#16a34a':(pc>=50?'#f59e0b':'#ef4444');
+    return h('div',{style:{width:'100%',marginTop:'.3rem'}},
+      h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'.68rem',color:'var(--ink2)',marginBottom:'.15rem'}},h('span',{},etq),h('b',{style:{color:col}},pc+'%')),
+      h('div',{style:{height:'9px',borderRadius:'6px',background:'var(--surf2)',overflow:'hidden',border:'1px solid var(--brd)'}},h('div',{style:{height:'100%',width:pc+'%',background:col,borderRadius:'6px'}}))); };
+  const cuenta=modo=>{ try{ const D=plDatos(mesKey,modo); const n=D.filas.filter(x=>x.total>0||x.ext||x.noc||x.fes).length; return {n,t:D.filas.length}; }catch(e){ return {n:0,t:0}; } };
+  const cM=cuenta('emp'), cA=cuenta('tp');
+  const fila=(ic,lab,nombre,ok,bar)=>h('div',{style:{display:'flex',flexWrap:'wrap',justifyContent:'space-between',gap:'.5rem',border:'1px solid var(--brd)',borderRadius:'var(--r2)',padding:'.45rem .6rem',margin:'.25rem .2rem',fontSize:'.8rem',background:'var(--surf)'}},
     h('span',{},ic+' '+lab+(nombre?' · ':''),nombre?h('b',{},nombre):null),
-    h('span',{style:{fontWeight:800,color:ok?'#15803d':'#92400e',whiteSpace:'nowrap'}},ok?((doc&&doc.fileName==='Plantilla manual')?'✔ rellenada':'✔ subido'):'⏳ pendiente'));
-  const filaAuto=(ic,lab,nombre,key)=>h('div',{style:{display:'flex',justifyContent:'space-between',gap:'.5rem',border:'1px solid var(--brd)',borderRadius:'var(--r2)',padding:'.45rem .6rem',margin:'.25rem .2rem',fontSize:'.8rem',background:'var(--surf)',cursor:'pointer'},
+    h('span',{style:{fontWeight:800,color:ok?'#15803d':'#92400e',whiteSpace:'nowrap'}},ok?((doc&&doc.fileName==='Plantilla manual')?'✔ rellenada':'✔ subido'):'⏳ pendiente'),
+    bar||null);
+  const filaAuto=(ic,lab,nombre,key,bar)=>h('div',{style:{display:'flex',flexWrap:'wrap',justifyContent:'space-between',gap:'.5rem',border:'1px solid var(--brd)',borderRadius:'var(--r2)',padding:'.45rem .6rem',margin:'.25rem .2rem',fontSize:'.8rem',background:'var(--surf)',cursor:'pointer'},
     on:{click:()=>{ nomAbiertos[key]=true; rerender(); setTimeout(()=>{ const el=document.getElementById('acc-'+key); if(el){ el.open=true; el.scrollIntoView({behavior:'smooth',block:'start'}); } },60); }}},
     h('span',{},ic+' '+lab+' · ',h('b',{},nombre)),
-    h('span',{style:{fontWeight:800,color:'#15803d',whiteSpace:'nowrap'}},'✔ automática'));
+    h('span',{style:{fontWeight:800,color:'#15803d',whiteSpace:'nowrap'}},'✔ automática'),bar||null);
   return h('div',{},
-    fila('📎','Datos de la empresa',doc&&(doc.fileName||'subido'),!!doc),
-    fila('🧾','Nómina real',ps&&(ps.fileName||'subida'),!!ps),
-    filaAuto('🤖','Plantilla automática de TimerPro','Se rellena sola con tus jornadas','plAuto'),
+    fila('📎','Datos de la empresa',doc&&(doc.fileName||'subido'),!!doc,barra(cM.n,cM.t,'Plantilla manual: '+cM.n+' de '+cM.t+' días del ciclo con datos')),
+    fila('🧾','Nómina real',ps&&(ps.fileName||'subida'),!!ps,barra(ps?1:0,1,ps?'Nómina subida':'Nómina sin subir')),
+    filaAuto('🤖','Plantilla automática de TimerPro','Se rellena sola con tus jornadas','plAuto',barra(cA.n,cA.t,'Plantilla automática: '+cA.n+' de '+cA.t+' días del ciclo con datos')),
     filaAuto('⚖️','Comparativa entre plantillas','Empresa y TimerPro','compPl'),
     h('div',{style:{fontSize:'.68rem',color:'var(--ink3)',margin:'.2rem .3rem .3rem'}},'Si algún dato cae fuera del ciclo 26→25, la app te lo pregunta antes de contarlo.'));
 }
