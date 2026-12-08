@@ -2082,7 +2082,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final83'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final84'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -12376,7 +12376,7 @@ function htmlPlantillaCuerpo(mesKey,modo){
 }
 function htmlPlantillaCompleto(mesKey,modo){
   const rg=periodoRangoDe(mesKey);
-  return '<style>@media print{.pl-claro,.pl-claro *{color:#000!important;background:transparent!important}}</style><div style="display:flex;justify-content:space-between;margin-bottom:10px;border-bottom:2px solid #1e293b;padding-bottom:8px;font-family:Arial,sans-serif"><div><div style="font-size:16px;font-weight:800">TimerPro — '+(modo==='tp'?'Plantilla automática (mis jornadas)':'Datos de la empresa')+'</div><div style="font-size:10px;color:#000;margin-top:2px">'+periodoLabel(mesKey)+' · Generado: '+dlbl(today())+'</div></div><div style="font-size:10px;text-align:right;color:#000">Período:<br><b>'+dlbl(rg.inicio)+'</b><br>al<br><b>'+dlbl(rg.fin)+'</b></div></div>'+htmlPlantillaCuerpo(mesKey,modo);
+  return '<div class="pl-doc"><style>.pl-doc td,.pl-doc th,.pl-doc div{font-weight:700}@media print{.pl-claro,.pl-claro *{color:#000!important;background:transparent!important}.pl-doc td,.pl-doc th,.pl-doc div,.pl-doc b{color:#000!important;-webkit-text-stroke:.3px #000}}</style><div style="display:flex;justify-content:space-between;margin-bottom:10px;border-bottom:2px solid #1e293b;padding-bottom:8px;font-family:Arial,sans-serif"><div><div style="font-size:16px;font-weight:800">TimerPro — '+(modo==='tp'?'Plantilla automática (mis jornadas)':'Datos de la empresa')+'</div><div style="font-size:10px;color:#000;margin-top:2px">'+periodoLabel(mesKey)+' · Generado: '+dlbl(today())+'</div></div><div style="font-size:10px;text-align:right;color:#000">Período:<br><b>'+dlbl(rg.inicio)+'</b><br>al<br><b>'+dlbl(rg.fin)+'</b></div></div>'+htmlPlantillaCuerpo(mesKey,modo)+'</div>';
 }
 function plPDF(mesKey,imprimir,modo){
   const html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>'+plTitulo(modo)+' '+periodoLabel(mesKey)+'</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:12px;color:#1e293b;padding:20px}@media print{body{padding:10px}}</style></head><body>'+htmlPlantillaCompleto(mesKey,modo)+'</body></html>';
