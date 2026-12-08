@@ -2082,7 +2082,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final70'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final71'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -12153,14 +12153,20 @@ function renderResumenEmpresaCard(mesKey){
 // leía la IA y pasan por el MISMO cálculo (calcularResultadoComparativa).
 // ══════════════════════════════════════════════════════════
 function getPlantillasTodas(){ try{ const o=JSON.parse(localStorage.getItem('tp_plantilla_emp')||'null'); return (o&&typeof o==='object')?o:{}; }catch(e){ return {}; } }
-function plPrecios(){ const T=getTarifas(); return {ext:precioPorDefectoHora('Extra'),noc:precioPorDefectoHora('Nocturna'),fes:precioPorDefectoHora('Festiva'),dieta:parseFloat(T.dieta||0),coche:parseFloat(T.transporteCoche||0),camion:parseFloat(T.transporteCamion||0)}; }
+function plPrecios(){
+  // Los mismos precios que usa la app al fichar: dieta por defecto y precio de cada tipo de transporte
+  const T=getTarifas();
+  const tt=id=>{ const x=(S.transportTypes||[]).find(t=>t.id===id); return x?(+x.precio||0):0; };
+  const dieta=(+S.dietaDefault>0)?+S.dietaDefault:(parseFloat(localStorage.getItem('dietaDefault'))||parseFloat(T.dieta||0)||0);
+  return {ext:precioPorDefectoHora('Extra'),noc:precioPorDefectoHora('Nocturna'),fes:precioPorDefectoHora('Festiva'),dieta:dieta,coche:tt('coche')||parseFloat(T.transporteCoche||0)||0,camion:tt('camion')||parseFloat(T.transporteCamion||0)||0};
+}
 const PL_PK={ext:'pExt',noc:'pNoc',fes:'pFes',dieta:'pDieta',coche:'pCoche',camion:'pCamion'};
 function dayHasQty(d){ return !!d&&['ext','noc','fes','dieta','coche','camion','otro'].some(k=>+d[k]>0); }
 function normDiaPl(d0){
   const d=Object.assign({},d0);
   if(+d.dieta>3){ // formato anterior: la dieta se guardaba como importe
     const imp=+d.dieta; d.dieta=1;
-    if(Math.abs(imp-parseFloat(getTarifas().dieta||0))>0.004) d.pDieta=imp;
+    if(Math.abs(imp-plPrecios().dieta)>0.004) d.pDieta=imp;
   }
   return d;
 }
