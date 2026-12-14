@@ -2166,7 +2166,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final93'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final94'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -6106,17 +6106,17 @@ function tpRepLimpia(x){ return String(x||'').replace(/<[^>]*>/g,'').replace(/\s
 // devuelve {pre, tit}: pre = "O.T. 794…" / "ESTRAL 1848" si está asociado a una tarea; tit = título o texto escrito a mano
 function tpRepNombreP(r){
   const t=tpRepTarea(r.taskId);
-  if(t) return {pre:tpRepPre(t),tit:tpRepLimpia(t.titulo)};
-  return {pre:'',tit:tpRepLimpia(r.texto)||'Trabajo sin nombre'};
+  if(t) return {pre:tpRepPre(t),tit:tpRepLimpia(t.titulo),desc:tpRepLimpia(r.texto)};
+  return {pre:'',tit:tpRepLimpia(r.texto)||'Trabajo sin nombre',desc:''};
 }
-function tpRepNombre(r){ const n=tpRepNombreP(r); return n.pre?(n.pre+' — '+n.tit):n.tit; }
+function tpRepNombre(r){ const n=tpRepNombreP(r); return (n.pre?(n.pre+' — '+n.tit):n.tit)+(n.desc?' · '+n.desc:''); }
 function tpRepartoDia(e){
   const out={Normales:[],Extra:[],Nocturnas:[],Festivas:[]};
   [e].concat((e&&e.fichajes)||[]).forEach(src=>{
     const R=src&&src.repartoHoras; if(!R) return;
     TP_REP_TIPOS.forEach(tp=>{ (R[tp]||[]).forEach(r=>{
-      const hh=+r.h||0; if(hh<=0) return; const nn=tpRepNombreP(r); const n=nn.pre?(nn.pre+' — '+nn.tit):nn.tit; const x=out[tp].find(y=>y.n===n);
-      if(x) x.h=Math.round((x.h+hh)*100)/100; else out[tp].push({n,pre:nn.pre,tit:nn.tit,h:hh});
+      const hh=+r.h||0; if(hh<=0) return; const nn=tpRepNombreP(r); const n=tpRepNombre(r);
+      out[tp].push({n,pre:nn.pre,tit:nn.tit,desc:nn.desc,h:hh}); // una fila por tarea: no se fusionan, se ve cada trabajo por separado
     }); });
   });
   return out;
@@ -6124,11 +6124,11 @@ function tpRepartoDia(e){
 function tpRepartoLista(e,tipo,total){ if(!(total>0)) return []; return tpRepartoDia(e)[tipo]||[]; }
 function tpRepartoFilasDOM(e,tipo,total){
   return tpRepartoLista(e,tipo,total).map(r=>h('div',{style:{fontSize:'.76rem',color:'#64748b',padding:'0 0 .3rem 1rem',borderBottom:'1px solid #f1f5f9'}},
-    '↳ ',h('b',{style:{color:'#0f172a'}},'('+tpRepFmt(r.h)+' h)'),' · ',r.pre?h('b',{style:{color:'#0f172a'}},r.pre+' — '):null,r.tit));
+    '↳ ',h('b',{style:{color:'#0f172a'}},'('+tpRepFmt(r.h)+' h)'),' · ',r.pre?h('b',{style:{color:'#0f172a'}},r.pre+' — '):null,r.tit,r.desc?h('b',{style:{color:'#0f172a'}},' · '+r.desc):null));
 }
 function tpRepartoFilasHtml(e,tipo,total){
   const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-  return tpRepartoLista(e,tipo,total).map(r=>'<div style="font-size:11px;color:#64748b;padding:1px 0 3px 14px;border-bottom:1px solid #f1f5f9">↳ <b style="color:#0f172a">('+tpRepFmt(r.h)+' h)</b> · '+(r.pre?'<b style="color:#0f172a">'+esc(r.pre)+' — </b>':'')+esc(r.tit)+'</div>').join('');
+  return tpRepartoLista(e,tipo,total).map(r=>'<div style="font-size:11px;color:#64748b;padding:1px 0 3px 14px;border-bottom:1px solid #f1f5f9">↳ <b style="color:#0f172a">('+tpRepFmt(r.h)+' h)</b> · '+(r.pre?'<b style="color:#0f172a">'+esc(r.pre)+' — </b>':'')+esc(r.tit)+(r.desc?'<b style="color:#0f172a"> · '+esc(r.desc)+'</b>':'')+'</div>').join('');
 }
 function tpRepartoFilasTxt(e,tipo,total){ return tpRepartoLista(e,tipo,total).map(r=>'      ↳ ('+tpRepFmt(r.h)+' h) · '+r.n); }
 
@@ -6158,7 +6158,7 @@ function tpRepartoTipo(target,tp){
     const kn=tp+'-'+i;
     const sel=h('select',{autocomplete:'off',style:{width:'100%',minWidth:'0',background:'var(--surf2)',border:'1px solid var(--brd)',borderRadius:'var(--r2)',padding:'.45rem',color:'var(--ink)',marginBottom:'.4rem'},
       on:{change:ev=>{ const v=ev.target.value; if(v==='__nueva'){ tpRepNuevo[kn]={tipo:'ot',num:'',tit:''}; r.taskId=''; }
-                       else { r.taskId=v; if(v){ r.texto=''; delete tpRepNuevo[kn]; } }
+                       else { r.taskId=v; if(v){ delete tpRepNuevo[kn]; } }
                        scheduleDraftSave(); rerender(); }}},
       ...tpRepOpcionesTareas(r));
     const hrs=h('input',{type:'text',inputmode:'decimal',autocomplete:'off',value:r.h||'',placeholder:'h',style:{width:'64px',background:'var(--surf2)',border:'1px solid var(--brd)',borderRadius:'var(--r2)',padding:'.4rem',color:'var(--ink)',textAlign:'right'},
@@ -6191,11 +6191,11 @@ function tpRepartoTipo(target,tp){
           h('button',{class:'btn btn-g btn-sm',on:{click:async()=>{
             if(!String(nv.tit).trim()){ showAlert('Escribe el título del trabajo','err'); return; }
             const tarea={fecha:fEntry.fecha||today(),titulo:String(nv.tit).trim(),horaInicio:'',horaFin:'',descripcion:'',siteId:'',workOrderId:'',otNumero:String(nv.num||'').trim(),usaOT:nv.tipo==='ot',tipoTarea:nv.tipo,fotos:[],journeys:[]};
-            try{ const id=await dbPut(ST.tasks,tarea); S.tasks.push({...tarea,id}); r.taskId=id; r.texto=''; delete tpRepNuevo[kn]; scheduleDraftSave(); rerender(); showAlert('✅ '+(nv.tipo==='estral'?'ESTRAL':'O.T.')+' creada y asociada'); }
+            try{ const id=await dbPut(ST.tasks,tarea); S.tasks.push({...tarea,id}); r.taskId=id; delete tpRepNuevo[kn]; scheduleDraftSave(); rerender(); showAlert('✅ '+(nv.tipo==='estral'?'ESTRAL':'O.T.')+' creada y asociada'); }
             catch(ex){ showAlert('No se pudo crear la tarea','err'); }
           }}},'Crear y asociar'),
           h('button',{class:'btn btn-gh btn-sm',on:{click:()=>{ delete tpRepNuevo[kn]; rerender(); }}},'Cancelar'))));
-    } else if(esOtro) card.appendChild(h('input',{type:'text',autocomplete:'off',autocorrect:'off',spellcheck:'false',name:'rep-'+tp+'-'+i+'-'+Date.now(),value:r.texto||'',placeholder:'Escribe aquí el trabajo (p. ej. Taller, Montar barandilla…)',style:{width:'100%',background:'var(--surf2)',border:'1px solid var(--brd)',borderRadius:'var(--r2)',padding:'.4rem',color:'var(--ink)',marginBottom:'.35rem'},
+    } else card.appendChild(h('input',{type:'text',autocomplete:'off',autocorrect:'off',spellcheck:'false',name:'rep-'+tp+'-'+i+'-'+Date.now(),value:r.texto||'',placeholder:(esOtro?'Escribe aquí el trabajo (p. ej. Taller, Montar barandilla…)':'Qué se hace en esta tarea (opcional, sale en el resumen)'),style:{width:'100%',background:'var(--surf2)',border:'1px solid var(--brd)',borderRadius:'var(--r2)',padding:'.4rem',color:'var(--ink)',marginBottom:'.35rem'},
       on:{input:ev=>{ r.texto=ev.target.value; }, blur:()=>{ scheduleDraftSave(); }}}));
     wrap.appendChild(card);
   });
@@ -9358,10 +9358,10 @@ function renderModalResumenDia(){
         // que nunca contradiga al KPI "HORAS TRABAJADAS" de arriba.
         ((S._shareConPrecios!==true||S._showDesglose!==false) && (totalHDisplay>0 || (dHoras.hn+dHoras.he+dHoras.hnoc+dHoras.hf)>0 || (S._shareConPrecios===true&&resumenExtrasFilas(e).length>0))) ? h('div',{},
           sec('🕐',(dHoras.hn+dHoras.he+dHoras.hnoc+dHoras.hf)>0?'Horas e Importes ( Desglose )':'Importes'),
-          dHoras.hn>0?row('Jornada',dHoras.hn+'h'+(S._shareConPrecios===true?' × '+eur(e.precioHoraNormal||0)+' = '+eur(dHoras.hn*(e.precioHoraNormal||0)):''),true):null,
-          dHoras.he>0?row('Extra',dHoras.he+'h'+(S._shareConPrecios===true?' × '+eur(e.precioHoraExtra||0)+' = '+eur(dHoras.he*(e.precioHoraExtra||0)):''),true):null,
-          dHoras.hnoc>0?row('Nocturnas',dHoras.hnoc+'h'+(S._shareConPrecios===true?' × '+eur(e.precioHoraNocturna||0)+' = '+eur(dHoras.hnoc*(e.precioHoraNocturna||0)):''),true):null,
-          dHoras.hf>0?row('Festivas',dHoras.hf+'h'+(S._shareConPrecios===true?' × '+eur(e.precioHoraFestiva||0)+' = '+eur(dHoras.hf*(e.precioHoraFestiva||0)):''),true):null,
+          dHoras.hn>0?row('Jornada ('+dHoras.hn+'h)',(S._shareConPrecios===true?'× '+eur(e.precioHoraNormal||0)+' = '+eur(dHoras.hn*(e.precioHoraNormal||0)):''),true):null,
+          dHoras.he>0?row('Extra ('+dHoras.he+'h)',(S._shareConPrecios===true?'× '+eur(e.precioHoraExtra||0)+' = '+eur(dHoras.he*(e.precioHoraExtra||0)):''),true):null,
+          dHoras.hnoc>0?row('Nocturnas ('+dHoras.hnoc+'h)',(S._shareConPrecios===true?'× '+eur(e.precioHoraNocturna||0)+' = '+eur(dHoras.hnoc*(e.precioHoraNocturna||0)):''),true):null,
+          dHoras.hf>0?row('Festivas ('+dHoras.hf+'h)',(S._shareConPrecios===true?'× '+eur(e.precioHoraFestiva||0)+' = '+eur(dHoras.hf*(e.precioHoraFestiva||0)):''),true):null,
           ...tpRepartoFilasDOM(e,'Normales',dHoras.hn),
           ...tpRepartoFilasDOM(e,'Extra',dHoras.he),
           ...tpRepartoFilasDOM(e,'Nocturnas',dHoras.hnoc),
@@ -9628,10 +9628,10 @@ function shareResumen(method, conPrecios){
     lines.push('─────────────────────────');
     const _iniDesglose=lines.length;
     if(totalH>0) lines.push('🕐 HORAS: '+fmtH(totalH));
-    if(dHoras.hn>0) lines.push('  • Jornada '+dHoras.hn+'h × '+eur(e.precioHoraNormal||0)+' = '+eur(dHoras.hn*(e.precioHoraNormal||0)));
-    if(dHoras.he>0)    lines.push('  • Extra '+dHoras.he+'h × '+eur(e.precioHoraExtra||0)+' = '+eur(dHoras.he*(e.precioHoraExtra||0)));
-    if(dHoras.hnoc>0)lines.push('  • Nocturnas '+dHoras.hnoc+'h × '+eur(e.precioHoraNocturna||0)+' = '+eur(dHoras.hnoc*(e.precioHoraNocturna||0)));
-    if(dHoras.hf>0) lines.push('  • Festivas '+dHoras.hf+'h × '+eur(e.precioHoraFestiva||0)+' = '+eur(dHoras.hf*(e.precioHoraFestiva||0)));
+    if(dHoras.hn>0) lines.push('  • Jornada ('+dHoras.hn+'h) × '+eur(e.precioHoraNormal||0)+' = '+eur(dHoras.hn*(e.precioHoraNormal||0)));
+    if(dHoras.he>0)    lines.push('  • Extra ('+dHoras.he+'h) × '+eur(e.precioHoraExtra||0)+' = '+eur(dHoras.he*(e.precioHoraExtra||0)));
+    if(dHoras.hnoc>0)lines.push('  • Nocturnas ('+dHoras.hnoc+'h) × '+eur(e.precioHoraNocturna||0)+' = '+eur(dHoras.hnoc*(e.precioHoraNocturna||0)));
+    if(dHoras.hf>0) lines.push('  • Festivas ('+dHoras.hf+'h) × '+eur(e.precioHoraFestiva||0)+' = '+eur(dHoras.hf*(e.precioHoraFestiva||0)));
     tpRepartoFilasTxt(e,'Normales',dHoras.hn).forEach(l=>lines.push(l));
     tpRepartoFilasTxt(e,'Extra',dHoras.he).forEach(l=>lines.push(l));
     tpRepartoFilasTxt(e,'Nocturnas',dHoras.hnoc).forEach(l=>lines.push(l));
@@ -9830,10 +9830,10 @@ function generarPDFResumen(conPrecios){
   let htmlHoras = '';
   if(!(conPrecios===true&&S._showDesglose===false) && (totalHDisplay>0 || (dHoras.hn+dHoras.he+dHoras.hnoc+dHoras.hf)>0 || (conPrecios&&resumenExtrasFilas(e).length>0))){
     let rows = '';
-    if(dHoras.hn>0) rows += fila('<b>Jornada</b>', '<b>'+(dHoras.hn+'h' + (cp?' × '+eur(e.precioHoraNormal||0)+' = <b>'+eur(dHoras.hn*(e.precioHoraNormal||0))+'</b>':''))+'</b>');
-    if(dHoras.he>0)    rows += fila('<b>Horas extra</b>', '<b>'+(dHoras.he+'h' + (cp?' × '+eur(e.precioHoraExtra||0)+' = <b>'+eur(dHoras.he*(e.precioHoraExtra||0))+'</b>':''))+'</b>');
-    if(dHoras.hnoc>0)rows += fila('<b>Horas nocturnas</b>', '<b>'+(dHoras.hnoc+'h' + (cp?' × '+eur(e.precioHoraNocturna||0)+' = <b>'+eur(dHoras.hnoc*(e.precioHoraNocturna||0))+'</b>':''))+'</b>');
-    if(dHoras.hf>0) rows += fila('<b>Horas festivas</b>', '<b>'+(dHoras.hf+'h' + (cp?' × '+eur(e.precioHoraFestiva||0)+' = <b>'+eur(dHoras.hf*(e.precioHoraFestiva||0))+'</b>':''))+'</b>');
+    if(dHoras.hn>0) rows += fila('<b>Jornada ('+dHoras.hn+'h)</b>', '<b>'+(''+(cp?'× '+eur(e.precioHoraNormal||0)+' = <b>'+eur(dHoras.hn*(e.precioHoraNormal||0))+'</b>':''))+'</b>');
+    if(dHoras.he>0)    rows += fila('<b>Horas extra ('+dHoras.he+'h)</b>', '<b>'+(''+(cp?'× '+eur(e.precioHoraExtra||0)+' = <b>'+eur(dHoras.he*(e.precioHoraExtra||0))+'</b>':''))+'</b>');
+    if(dHoras.hnoc>0)rows += fila('<b>Horas nocturnas ('+dHoras.hnoc+'h)</b>', '<b>'+(''+(cp?'× '+eur(e.precioHoraNocturna||0)+' = <b>'+eur(dHoras.hnoc*(e.precioHoraNocturna||0))+'</b>':''))+'</b>');
+    if(dHoras.hf>0) rows += fila('<b>Horas festivas ('+dHoras.hf+'h)</b>', '<b>'+(''+(cp?'× '+eur(e.precioHoraFestiva||0)+' = <b>'+eur(dHoras.hf*(e.precioHoraFestiva||0))+'</b>':''))+'</b>');
     rows += tpRepartoFilasHtml(e,'Normales',dHoras.hn);
     rows += tpRepartoFilasHtml(e,'Extra',dHoras.he);
     rows += tpRepartoFilasHtml(e,'Nocturnas',dHoras.hnoc);
@@ -10124,10 +10124,10 @@ async function compartirComoImagen(conPrecios){
     // Horas
     if(!(cp&&S._showDesglose===false) && (totalHDisplay>0 || (dHoras.hn+dHoras.he+dHoras.hnoc+dHoras.hf)>0 || (cp&&resumenExtrasFilas(e).length>0))){
       html += sec('🕐',(dHoras.hn+dHoras.he+dHoras.hnoc+dHoras.hf)>0?'HORAS E IMPORTES ( DESGLOSE )':'IMPORTES');
-      if(dHoras.hn>0) html += row('<b>Jornada</b>', '<b>'+(dHoras.hn+'h'+(cp?' × '+eur(e.precioHoraNormal||0)+' = '+eur(dHoras.hn*(e.precioHoraNormal||0)):''))+'</b>');
-      if(dHoras.he>0)    html += row('<b>Extra</b>', '<b>'+(dHoras.he+'h'+(cp?' × '+eur(e.precioHoraExtra||0)+' = '+eur(dHoras.he*(e.precioHoraExtra||0)):''))+'</b>');
-      if(dHoras.hnoc>0)html += row('<b>Nocturnas</b>', '<b>'+(dHoras.hnoc+'h'+(cp?' × '+eur(e.precioHoraNocturna||0)+' = '+eur(dHoras.hnoc*(e.precioHoraNocturna||0)):''))+'</b>');
-      if(dHoras.hf>0) html += row('<b>Festivas</b>', '<b>'+(dHoras.hf+'h'+(cp?' × '+eur(e.precioHoraFestiva||0)+' = '+eur(dHoras.hf*(e.precioHoraFestiva||0)):''))+'</b>');
+      if(dHoras.hn>0) html += row('<b>Jornada ('+dHoras.hn+'h)</b>', '<b>'+(''+(cp?'× '+eur(e.precioHoraNormal||0)+' = '+eur(dHoras.hn*(e.precioHoraNormal||0)):''))+'</b>');
+      if(dHoras.he>0)    html += row('<b>Extra ('+dHoras.he+'h)</b>', '<b>'+(''+(cp?'× '+eur(e.precioHoraExtra||0)+' = '+eur(dHoras.he*(e.precioHoraExtra||0)):''))+'</b>');
+      if(dHoras.hnoc>0)html += row('<b>Nocturnas ('+dHoras.hnoc+'h)</b>', '<b>'+(''+(cp?'× '+eur(e.precioHoraNocturna||0)+' = '+eur(dHoras.hnoc*(e.precioHoraNocturna||0)):''))+'</b>');
+      if(dHoras.hf>0) html += row('<b>Festivas ('+dHoras.hf+'h)</b>', '<b>'+(''+(cp?'× '+eur(e.precioHoraFestiva||0)+' = '+eur(dHoras.hf*(e.precioHoraFestiva||0)):''))+'</b>');
       html += tpRepartoFilasHtml(e,'Normales',dHoras.hn);
       html += tpRepartoFilasHtml(e,'Extra',dHoras.he);
       html += tpRepartoFilasHtml(e,'Nocturnas',dHoras.hnoc);
