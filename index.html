@@ -2166,7 +2166,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final96'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final97'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -11885,30 +11885,30 @@ async function compartirNominaComoImagen(mesKey, app){
 // cada concepto con TimerPro y Empresa uno al lado del otro — así se ve de
 // un vistazo qué coincide y qué no, sin tener que buscar en dos sitios.
 // ── Filtros de la comparativa: concepto · solo descuadres · entre fechas ──
-let compFiltro={conc:'todos',solo:false,desde:'',hasta:''};
+let compFiltro={conc:'todos',solo:false,falta:false,desde:'',hasta:''};
 const COMP_CONCEPTOS=[['todos','Todos'],['dieta','Dietas'],['horas','Horas (todas)'],['extra','Extra'],['fest','Festivas'],['noct','Nocturnas'],['viajes','Viajes'],['otros','Otros']];
 const COMP_CLAVES={todos:['dieta','impExtra','impFest','impNoc','vCamion','vCoche','otros'],dieta:['dieta'],horas:['impExtra','impFest','impNoc'],extra:['impExtra'],fest:['impFest'],noct:['impNoc'],viajes:['vCamion','vCoche'],otros:['otros']};
 const COMP_HORAS={impExtra:'hExtra',impFest:'hFest',impNoc:'hNoc'};
-function compFiltroActivo(r){ const f=compFiltro; return f.conc!=='todos'||f.solo||(f.desde&&f.desde>r.from)||(f.hasta&&f.hasta<r.to); }
+function compFiltroActivo(r){ const f=compFiltro; return f.conc!=='todos'||f.solo||f.falta||(f.desde&&f.desde>r.from)||(f.hasta&&f.hasta<r.to); }
 function compFiltrar(r0){
   if(!r0||!compFiltroActivo(r0)) return r0;
   const f=compFiltro, R2=v=>Math.round((v||0)*100)/100;
   const desde=(f.desde&&f.desde>r0.from)?f.desde:r0.from, hasta=(f.hasta&&f.hasta<r0.to)?f.hasta:r0.to;
   const claves=COMP_CLAVES[f.conc]||COMP_CLAVES.todos;
-  const lado=o=>{ const n={dieta:0,hExtra:0,impExtra:0,hFest:0,impFest:0,hNoc:0,impNoc:0,vCamion:0,vCoche:0,otros:0,total:0};
-    claves.forEach(k=>{ n[k]=o[k]||0; if(COMP_HORAS[k]) n[COMP_HORAS[k]]=o[COMP_HORAS[k]]||0; n.total+=o[k]||0; }); n.total=R2(n.total); return n; };
-  let rows=(r0.rows||[]).filter(x=>x.fecha>=desde&&x.fecha<=hasta).map(x=>{ const tp=lado(x.tp), emp=lado(x.emp); return {fecha:x.fecha,tp,emp,diff:R2(emp.total-tp.total),hasData:tp.total>0.004||emp.total>0.004,
-    descuadre:claves.some(k=>Math.abs((x.emp[k]||0)-(x.tp[k]||0))>=0.009)}; });
+  const lado=(o,cl)=>{ const n={dieta:0,hExtra:0,impExtra:0,hFest:0,impFest:0,hNoc:0,impNoc:0,vCamion:0,vCoche:0,otros:0,total:0};
+    cl.forEach(k=>{ n[k]=o[k]||0; if(COMP_HORAS[k]) n[COMP_HORAS[k]]=o[COMP_HORAS[k]]||0; n.total+=o[k]||0; }); n.total=R2(n.total); return n; };
+  let rows=(r0.rows||[]).filter(x=>x.fecha>=desde&&x.fecha<=hasta).map(x=>{ const cl=f.falta?claves.filter(k=>((x.tp[k]||0)-(x.emp[k]||0))>=0.009):claves; const tp=lado(x.tp,cl), emp=lado(x.emp,cl); return {fecha:x.fecha,tp,emp,diff:R2(emp.total-tp.total),hasData:tp.total>0.004||emp.total>0.004,
+    descuadre:cl.some(k=>Math.abs((x.emp[k]||0)-(x.tp[k]||0))>=0.009)}; });
   rows=rows.filter(x=>x.hasData);
   const totalDias=rows.length;
-  if(f.solo) rows=rows.filter(x=>x.descuadre);
+  if(f.solo||f.falta) rows=rows.filter(x=>x.descuadre);
   const suma=(ld,c)=>R2(rows.reduce((a,x)=>a+(x[ld][c]||0),0));
   const resumen=ld=>({hExtra:suma(ld,'hExtra'),impExtra:suma(ld,'impExtra'),hFest:suma(ld,'hFest'),impFest:suma(ld,'impFest'),hNoc:suma(ld,'hNoc'),impNoc:suma(ld,'impNoc'),dieta:suma(ld,'dieta'),vCoche:suma(ld,'vCoche'),vCamion:suma(ld,'vCamion'),otros:suma(ld,'otros'),total:suma(ld,'total')});
   const rTP=resumen('tp'), rEmp=resumen('emp');
   const nom=(COMP_CONCEPTOS.find(c=>c[0]===f.conc)||['','Todos'])[1];
-  const partes=['Conceptos: '+nom]; if(f.solo) partes.push('solo descuadres');
+  const partes=['Conceptos: '+nom]; if(f.falta) partes.push('solo lo que la empresa NO paga o paga de menos'); else if(f.solo) partes.push('solo descuadres');
   if(desde!==r0.from||hasta!==r0.to) partes.push('del '+dlbl(desde)+' al '+dlbl(hasta));
-  const conOtros=(f.conc==='todos'||f.conc==='otros')&&desde===r0.from&&hasta===r0.to;
+  const conOtros=!f.falta&&(f.conc==='todos'||f.conc==='otros')&&desde===r0.from&&hasta===r0.to;
   return {...r0,from:desde,to:hasta,rows,resumenTP:rTP,resumenEmp:rEmp,diffTotal:R2(rEmp.total-rTP.total),otros:conOtros?r0.otros:null,
     filtroTxt:partes.join(' · '),filtroDias:rows.length,filtroTotalDias:totalDias,filtroDescuadres:rows.filter(x=>x.descuadre).length};
 }
@@ -11922,10 +11922,11 @@ function renderComparativaFiltros(r0,pintar){
     h('div',{style:{display:'flex',flexWrap:'wrap',gap:'.3rem',marginBottom:'.5rem'}},
       ...COMP_CONCEPTOS.map(c=>chip(f.conc===c[0],c[1],()=>{ f.conc=c[0]; cambia(); }))),
     h('div',{style:{display:'flex',flexWrap:'wrap',gap:'.5rem',alignItems:'center'}},
-      chip(f.solo,(f.solo?'⚠ Solo descuadres: SÍ':'⚠ Solo descuadres: NO'),()=>{ f.solo=!f.solo; cambia(); }),
+      chip(f.solo,(f.solo?'⚠ Solo descuadres: SÍ':'⚠ Solo descuadres: NO'),()=>{ f.solo=!f.solo; if(f.solo) f.falta=false; cambia(); }),
+      chip(f.falta,(f.falta?'📉 Solo lo que me falta: SÍ':'📉 Solo lo que me falta: NO'),()=>{ f.falta=!f.falta; if(f.falta) f.solo=false; cambia(); }),
       h('label',{style:{fontSize:'.72rem',fontWeight:'700'}},'Desde ',h('input',{type:'date',value:f.desde||r0.from,min:r0.from,max:r0.to,on:{change:ev=>{ f.desde=ev.target.value; cambia(); }}})),
       h('label',{style:{fontSize:'.72rem',fontWeight:'700'}},'Hasta ',h('input',{type:'date',value:f.hasta||r0.to,min:r0.from,max:r0.to,on:{change:ev=>{ f.hasta=ev.target.value; cambia(); }}})),
-      chip(false,'↺ Quitar filtros',()=>{ compFiltro.conc='todos'; compFiltro.solo=false; compFiltro.desde=''; compFiltro.hasta=''; cambia(); })
+      chip(false,'↺ Quitar filtros',()=>{ compFiltro.conc='todos'; compFiltro.solo=false; compFiltro.falta=false; compFiltro.desde=''; compFiltro.hasta=''; cambia(); })
     ));
 }
 function htmlComparativaDiferencias(r){
