@@ -2166,7 +2166,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final95'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final96'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -11932,27 +11932,46 @@ function htmlComparativaDiferencias(r){
   const eurf=v=>(v||0).toFixed(2).replace('.',',')+'€';
   const sg=v=>(v>0?'+':(v<0?'−':''))+Math.abs(v).toFixed(2).replace('.',',')+'€';
   const fh=v=>v?(String(Math.round(v*100)/100).replace('.',',')+'h '):'';
+  const R2=v=>Math.round(v*100)/100;
   const defs=[['Dieta','dieta',null],['Horas extra','impExtra','hExtra'],['Horas festivas','impFest','hFest'],['Horas nocturnas','impNoc','hNoc'],['Viaje camión','vCamion',null],['Viaje coche','vCoche',null],['Otros','otros',null]];
   const dias=(r.rows||[]).filter(x=>Math.abs(x.diff)>=0.009);
-  let h='<div style="border:2px solid '+(dias.length?'#dc2626':'#16a34a')+';border-radius:6px;overflow:hidden;margin-bottom:12px;font-family:Arial,sans-serif">';
-  h+='<div style="background:'+(dias.length?'#dc2626':'#16a34a')+';color:#fff;padding:7px 12px;font-weight:800;font-size:12.5px">'+(dias.length?'⚠ DIFERENCIAS: '+dias.length+' día'+(dias.length>1?'s':'')+' · empresa − TimerPro = '+sg(r.diffTotal):'✅ SIN DIFERENCIAS · todos los días coinciden')+'</div>';
-  if(dias.length){
+  // Estado de cada concepto: qué hace la empresa respecto a lo que me corresponde (TimerPro)
+  const estado=(a,b)=>{
+    if(b<0.005&&a>=0.005) return {k:'no',txt:'❌ NO lo paga',col:'#dc2626'};
+    if(a<0.005&&b>=0.005) return {k:'mas',txt:'➕ Paga de más (no está en TimerPro)',col:'#1d4ed8'};
+    return b<a?{k:'menos',txt:'⚠ Paga de MENOS',col:'#dc2626'}:{k:'mas',txt:'➕ Paga de MÁS',col:'#1d4ed8'};
+  };
+  const tot={no:{n:0,v:0},menos:{n:0,v:0},mas:{n:0,v:0}};
+  dias.forEach(row=>defs.forEach(([lb,k])=>{ const a=row.tp[k]||0,b=row.emp[k]||0; if(Math.abs(a-b)<0.009) return; const e=estado(a,b); tot[e.k].n++; tot[e.k].v=R2(tot[e.k].v+(b-a)); }));
+  const rojo=dias.length>0;
+  let h='<div style="border:2px solid '+(rojo?'#dc2626':'#16a34a')+';border-radius:6px;overflow:hidden;margin-bottom:12px;font-family:Arial,sans-serif">';
+  h+='<div style="background:'+(rojo?'#dc2626':'#16a34a')+';color:#fff;padding:7px 12px;font-weight:800;font-size:12.5px">'+(rojo?'⚠ '+dias.length+' día'+(dias.length>1?'s':'')+' CON DIFERENCIAS · en total la empresa paga '+eurf(Math.abs(r.diffTotal))+(r.diffTotal<0?' DE MENOS':' DE MÁS'):'✅ SIN DIFERENCIAS · todos los días coinciden')+'</div>';
+  if(rojo){
+    h+='<div style="padding:6px 12px;font-size:10px;color:#334155;border-bottom:1px solid #e2e8f0;line-height:1.5"><b>Cómo leerlo:</b> «Según TimerPro» = lo que me corresponde cobrar. «Paga la empresa» = lo que aparece en su documento. <b>Diferencia = empresa − TimerPro</b>: <b style="color:#dc2626">rojo / −</b> = me falta; <b style="color:#1d4ed8">azul / +</b> = me pagan de más.</div>';
     h+='<table style="width:100%;border-collapse:collapse;font-size:10.5px">';
-    h+='<tr style="background:#f1f5f9;font-size:9px;color:#475569"><th style="padding:3px 8px;text-align:left">Día / concepto</th><th style="padding:3px 6px;text-align:right">TimerPro</th><th style="padding:3px 6px;text-align:right">Empresa</th><th style="padding:3px 8px;text-align:right">Diferencia</th></tr>';
+    [['no','❌ La empresa NO lo paga'],['menos','⚠ La empresa paga de MENOS'],['mas','➕ La empresa paga de MÁS']].forEach(([k,lb])=>{
+      if(!tot[k].n) return;
+      h+='<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:4px 12px;font-weight:800" colspan="3">'+lb+' · '+tot[k].n+' concepto'+(tot[k].n>1?'s':'')+'</td><td style="padding:4px 8px;text-align:right;font-weight:800;color:'+(tot[k].v>0?'#1d4ed8':'#dc2626')+'">'+sg(tot[k].v)+'</td></tr>';
+    });
+    h+='</table>';
+    h+='<table style="width:100%;border-collapse:collapse;font-size:10.5px">';
+    h+='<tr style="background:#f1f5f9;font-size:9px;color:#475569"><th style="padding:3px 8px;text-align:left">Día / concepto</th><th style="padding:3px 6px;text-align:right">Según TimerPro</th><th style="padding:3px 6px;text-align:right">Paga la empresa</th><th style="padding:3px 6px;text-align:left">¿Qué pasa?</th><th style="padding:3px 8px;text-align:right">Diferencia</th></tr>';
     dias.forEach(row=>{
       const fc=row.fecha.slice(8)+'/'+row.fecha.slice(5,7)+' · '+cap(wday(row.fecha));
-      h+='<tr style="background:#1e293b;color:#fff"><td colspan="3" style="padding:4px 8px;font-weight:700">'+fc+'</td><td style="padding:4px 8px;text-align:right;font-weight:800">'+sg(row.diff)+'</td></tr>';
+      const resumenDia=row.diff<0?'faltan '+eurf(Math.abs(row.diff)):'pagan '+eurf(row.diff)+' de más';
+      h+='<tr style="background:#1e293b;color:#fff"><td colspan="4" style="padding:4px 8px;font-weight:700">'+fc+' · '+resumenDia+'</td><td style="padding:4px 8px;text-align:right;font-weight:800">'+sg(row.diff)+'</td></tr>';
       defs.forEach(([lb,k,hk])=>{
         const a=row.tp[k]||0,b=row.emp[k]||0; if(Math.abs(a-b)<0.009) return;
+        const e=estado(a,b);
         const ta=(hk&&row.tp[hk]?fh(row.tp[hk]):'')+(a?eurf(a):'—'), tb=(hk&&row.emp[hk]?fh(row.emp[hk]):'')+(b?eurf(b):'—');
-        h+='<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:3px 8px 3px 16px">'+lb+'</td><td style="padding:3px 6px;text-align:right">'+ta+'</td><td style="padding:3px 6px;text-align:right">'+tb+'</td><td style="padding:3px 8px;text-align:right;font-weight:800;color:'+(b-a>0?'#1d4ed8':'#dc2626')+'">'+sg(Math.round((b-a)*100)/100)+'</td></tr>';
+        h+='<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:3px 8px 3px 16px">'+lb+'</td><td style="padding:3px 6px;text-align:right">'+ta+'</td><td style="padding:3px 6px;text-align:right">'+tb+'</td><td style="padding:3px 6px;font-weight:800;color:'+e.col+'">'+e.txt+'</td><td style="padding:3px 8px;text-align:right;font-weight:800;color:'+(b-a>0?'#1d4ed8':'#dc2626')+'">'+sg(R2(b-a))+'</td></tr>';
       });
     });
     h+='</table>';
   }
   const ok=(r.rows||[]).filter(x=>Math.abs(x.diff)<0.009);
   if(ok.length){
-    h+='<div style="background:#16a34a;color:#fff;padding:6px 12px;font-weight:800;font-size:12px">✅ COINCIDEN: '+ok.length+' día'+(ok.length>1?'s':'')+'</div>';
+    h+='<div style="background:#16a34a;color:#fff;padding:6px 12px;font-weight:800;font-size:12px">✅ COINCIDEN (la empresa paga lo mismo que TimerPro): '+ok.length+' día'+(ok.length>1?'s':'')+'</div>';
     h+='<table style="width:100%;border-collapse:collapse;font-size:10.5px">';
     ok.forEach(row=>{
       const fc=row.fecha.slice(8)+'/'+row.fecha.slice(5,7)+' · '+cap(wday(row.fecha));
