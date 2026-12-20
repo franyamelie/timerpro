@@ -867,6 +867,13 @@ function horasResumenDesglose(e){
   const fichajes=(e&&e.fichajes)||[];
   if(!fichajes.length){
     if(e._horasEnResumen==='custom'){ const c=e._horasResumenCustom||{}; return {hn:(+c.hn||0),he:(+c.he||0),hnoc:(+c.hnoc||0),hf:(+c.hf||0)}; }
+    { const m=e._horasEnResumen||'todas', a=(e.horasNormales||0), b=(e.horasExtra||0), c2=(e.horasNocturnas||0), d=(e.horasFestivas||0);
+      if(m==='ninguna') return {hn:0,he:0,hnoc:0,hf:0};
+      if(m==='normales') return {hn:a,he:0,hnoc:0,hf:0};
+      if(m==='extra') return {hn:0,he:b,hnoc:0,hf:0};
+      if(m==='nocturnas') return {hn:0,he:0,hnoc:c2,hf:0};
+      if(m==='festivas') return {hn:0,he:0,hnoc:0,hf:d};
+      if(m==='ne') return {hn:a,he:b,hnoc:0,hf:0}; }
     return {hn:(e.horasNormales||0), he:(e.horasExtra||0), hnoc:(e.horasNocturnas||0), hf:(e.horasFestivas||0)};
   }
   let hn=0,he=0,hnoc=0,hf=0;
@@ -2210,7 +2217,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final100'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final101'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -3085,7 +3092,7 @@ function renderFichar(){
     // tiene cualquier otro fichaje (ver renderFichajeDetailScreen), para que
     // el fichaje principal se pueda configurar exactamente igual que los
     // demás: cada fichaje es un mundo, también el primero.
-    e.fichajes&&e.fichajes[0] ? renderVisibilidadFichajeCard(e.fichajes[0]) : null,
+    renderVisibilidadFichajeCard((e.fichajes&&e.fichajes[0])?e.fichajes[0]:fEntry),
 
     // Auto-aplicar tarifas guardadas la primera vez (solo si el precio nunca
     // se ha tocado a mano — si el usuario lo pone a 0 a propósito, se respeta
