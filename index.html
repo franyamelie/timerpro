@@ -2210,7 +2210,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final99'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final100'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -3353,10 +3353,6 @@ function renderFichar(){
             at.transportePrecioUnit=v;
             const q=at.transporteCantidad||1;
             at.transporte=Math.round(q*v*100)/100;
-            if(at._transportType){
-              const _ti=S.transportTypes.findIndex(t=>t.id===at._transportType);
-              if(_ti>=0){S.transportTypes[_ti].precio=v;localStorage.setItem('transportTypes',JSON.stringify(S.transportTypes));}
-            }
             recomputeDayAggregates();
             histPush('transporte', snapTransporteF1, 'f1');
             rerender();
@@ -3368,6 +3364,8 @@ function renderFichar(){
         )
       )
     ),
+
+    tarifaEspecialDia(),
 
     // Dietas extra
     h('div',{class:'card'},
@@ -14576,6 +14574,70 @@ function fieldArea(label,val,cb,opts={}){
         }
       });
     })()
+  );
+}
+
+
+/* ── Tarifa especial para este día (igual que App Montiel): solo afecta a este día; en blanco = tarifa general ── */
+window._teAbierto = window._teAbierto || {};
+function tarifaEspecialDia(){
+  const at=getFichaje1Target();
+  const fecha=fEntry.fecha||'';
+  const defTrans=()=>{ const t=(S.transportTypes||[]).find(x=>x.id===at._transportType); return t&&t.precio>0?t.precio:0; };
+  const campos=[
+    {k:'dieta',lbl:'Dieta (€)',def:()=>S.dietaDefault||0,
+      get:()=>at.dietaPrecioUnit!=null?at.dietaPrecioUnit:null,
+      set:v=>{ at.dietaPrecioUnit=(v==null?(S.dietaDefault||0):v); const q=at.dietaCantidad||1; at.dieta=Math.round(q*at.dietaPrecioUnit*100)/100; }},
+    {k:'transp',lbl:'Viaje / transporte (€)',def:defTrans,
+      get:()=>at.transportePrecioUnit!=null?at.transportePrecioUnit:null,
+      set:v=>{ at.transportePrecioUnit=(v==null?defTrans():v); const q=at.transporteCantidad||1; at.transporte=Math.round(q*at.transportePrecioUnit*100)/100; }}
+  ];
+  const horas=[['Normal','Normales','H. normal (€)'],['Extra','Extra','H. extra (€)'],['Nocturna','Nocturnas','H. nocturna (€)'],['Festiva','Festivas','H. festiva (€)']].map(([s1,tipo,lbl])=>({
+    k:'h'+s1,lbl,def:()=>S['precioHora'+s1+'Default']||0,
+    get:()=>fEntry['_precio'+s1+'Manual']?fEntry['precioHora'+s1]:null,
+    set:v=>{
+      if(v==null){ fEntry['precioHora'+s1]=S['precioHora'+s1+'Default']||0; delete fEntry['_precio'+s1+'Manual']; }
+      else { fEntry['precioHora'+s1]=v; fEntry['_precio'+s1+'Manual']=true; }
+      fEntry['importe'+tipo]=Math.round((parseFloat(fEntry['horas'+tipo])||0)*(fEntry['precioHora'+s1]||0)*100)/100;
+    }}));
+  const todos=campos.concat(horas);
+  const hayEspecial=todos.some(c=>{ const v=c.get(); return v!=null && Math.abs(v-c.def())>=0.005; });
+  const abierto = window._teAbierto[fecha]!==undefined ? window._teAbierto[fecha] : hayEspecial;
+  const fmt=n=>String(Math.round(n*100)/100).replace('.',',');
+  return h('div',{class:'card',style:{border:'1px dashed #C8873A',background:'var(--surf2)'}},
+    h('div',{style:{display:'flex',alignItems:'center',gap:'.5rem',flexWrap:'wrap'}},
+      h('label',{style:{display:'flex',alignItems:'center',gap:'.45rem',cursor:'pointer',fontWeight:600,margin:0}},
+        h('input',{type:'checkbox',checked:abierto?true:false,style:{width:'auto'},
+          on:{change:ev=>{
+            window._teAbierto[fecha]=ev.target.checked;
+            if(!ev.target.checked){ todos.forEach(c=>{ if(c.get()!=null) c.set(null); }); recomputeDayAggregates(); scheduleDraftSave(); }
+            rerender();
+          }}}),
+        'Tarifa especial para este día'),
+      h('span',{style:{fontSize:'.72rem',color:'#C8873A'}},'(solo afecta a este día)')),
+    abierto?h('div',{style:{marginTop:'.7rem'}},
+      h('div',{style:{fontSize:'.72rem',color:'var(--ink2)',marginBottom:'.5rem'}},'Deja en blanco los que no cambien: se usa la tarifa general. Puedes escribir decimales (14,95).'),
+      h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:'.5rem'}},
+        ...todos.map(c=>{
+          const cur=c.get();
+          const esp=cur!=null && Math.abs(cur-c.def())>=0.005;
+          return h('div',{class:'field',style:{margin:0}},
+            h('label',{style:{fontSize:'.7rem'}},c.lbl),
+            h('input',{type:'text',inputmode:'decimal',value:esp?fmt(cur):'',placeholder:c.def()>0?('General '+fmt(c.def())):'Tarifa general',
+              style:esp?{borderColor:'#C8873A',fontWeight:700}:{},
+              on:{
+                focus:ev=>ev.target.select(),
+                blur:ev=>{
+                  const t=(ev.target.value||'').trim().replace(',','.');
+                  const prev=c.get();
+                  if(t===''){ if(prev!=null) c.set(null); }
+                  else { const n=Math.round(parseFloat(t)*100)/100; if(isNaN(n)||n<0) return; c.set(n); }
+                  recomputeDayAggregates(); scheduleDraftSave(); rerender();
+                },
+                keydown:ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); ev.target.blur(); } }
+              }}));
+        })
+      )):null
   );
 }
 
