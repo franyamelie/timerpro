@@ -2210,7 +2210,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final98'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final99'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -14591,7 +14591,21 @@ function importeField(value, onChange, maxEuros){
   return h('div',{class:'imp-wrap',style:{flexWrap:'wrap',gap:'.3rem'}},
     h('select',{style:{flex:'1',minWidth:'90px'},on:{change:ev=>{
       const v=ev.target.value;
-      if(v==='manual') return;
+      if(v==='manual'){
+        const sel=ev.target;
+        if(sel.parentNode.querySelector('.imp-exacto')) { sel.parentNode.querySelector('.imp-exacto').focus(); return; }
+        const inp=document.createElement('input');
+        inp.type='text'; inp.inputMode='decimal'; inp.className='imp-exacto'; inp.placeholder='ej. 14,95';
+        inp.value=String(val).replace('.',',');
+        inp.style.flex='0 0 90px';
+        const ok=()=>{ if(inp._hecho) return; inp._hecho=true; const t=(inp.value||'').replace(',','.'); onChange(Math.round(parseFloat(t||0)*100)/100); rerender(); };
+        inp.addEventListener('focus',()=>inp.select());
+        inp.addEventListener('blur',ok);
+        inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.blur(); } });
+        sel.parentNode.insertBefore(inp,sel.nextSibling);
+        inp.focus();
+        return;
+      }
       onChange(parseFloat(v)||0);
       rerender();
     }}},
