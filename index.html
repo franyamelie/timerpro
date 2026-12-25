@@ -1146,7 +1146,7 @@ function computeMonthTotals(periodoKey){
     t.dieta+=(+e.dieta||0)+(e.dietasExtra||[]).reduce((a,d)=>a+(+d.importe||0),0); t.transporte+=(+e.transporte||0);
     (e.journeys||[]).forEach(j=>{ t.km+=(+j.km||0); t.viajes+=importeViaje(j); });
     t.otrosConceptos+=(e.otrosConceptos||[]).reduce((s,o)=>s+(+o.importe||0),0);
-    t.dias++;
+    if(!entradaSinDatos(e)) t.dias++;
   });
   // Sueldo Base y Guardia son importes FIJOS por periodo (editables aquí
   // mismo en Nóminas, y guardados en la pestaña Tarifas). Se suman siempre
@@ -1945,6 +1945,16 @@ function _avisoConfirmar(clave,firma){ const m=_avisosOkMapa(); m[clave]=firma; 
 function _avisosOkLimpiar(){ _lsSet('avisosOk','{}'); try{ tpNubeCambio(); }catch(e){} }
 // Une las confirmaciones de otro dispositivo/copia con las locales (sin perder ninguna)
 function adoptarAvisosOk(remoto){ try{ if(!remoto||typeof remoto!=='object') return; const m=_avisosOkMapa(); let ch=false; Object.keys(remoto).forEach(k=>{ if(m[k]===undefined){ m[k]=remoto[k]; ch=true; } }); if(ch) _lsSet('avisosOk',JSON.stringify(m)); }catch(e){} }
+// Jornada sin ningún dato (0 horas, sin importes ni fichajes): no cuenta como jornada en informes, resúmenes ni nóminas
+function entradaSinDatos(e){
+  if(!e) return true;
+  const fj=Array.isArray(e.fichajes)?e.fichajes:[];
+  const tot=(+e.horasNormales||0)+(+e.horasExtra||0)+(+e.horasNocturnas||0)+(+e.horasFestivas||0);
+  const hayImporte=(+e.dieta||0)>0||(+e.transporte||0)>0||(e.dietasExtra||[]).length||(e.otrosConceptos||[]).length||(e.journeys||[]).length;
+  const hayFichaje=fj.some(f=>normalizeTimeStr(f.entrada));
+  const hayImp2=(+e.importeNormales||0)+(+e.importeExtra||0)+(+e.importeNocturnas||0)+(+e.importeFestivas||0)>0;
+  return tot===0 && !hayImporte && !hayFichaje && !hayImp2;
+}
 function revisarDiaBruto(e){
   const av=[];
   if(!e||!e.fecha) return av;
@@ -2233,7 +2243,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final103'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final104'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -6882,6 +6892,7 @@ function getResumenEntries(){
     const to=S.resTo||today();
     base=S.entries.filter(e=>e.fecha>=from&&e.fecha<=to&&!e._draft).sort((a,b)=>a.fecha.localeCompare(b.fecha));
   }
+  base=base.filter(e=>!entradaSinDatos(e));
   const c=S.resConcepto||'all';
   if(c==='all') return base;
   return base.filter(e=>{
