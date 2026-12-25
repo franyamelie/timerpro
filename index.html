@@ -1937,7 +1937,15 @@ const _lsGet=k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; }
 const _lsSet=(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} };
 
 // Posibles fallos de UNA jornada (lista de textos; vacía = todo bien)
-function revisarDia(e){
+// Avisos que el usuario ha confirmado como "está bien así": no se vuelven a preguntar
+// salvo que el aviso del día cambie (firma distinta).
+function _avisosOkMapa(){ try{ return JSON.parse(_lsGet('avisosOk')||'{}')||{}; }catch(e){ return {}; } }
+function _avisoOk(clave,firma){ return _avisosOkMapa()[clave]===firma; }
+function _avisoConfirmar(clave,firma){ const m=_avisosOkMapa(); m[clave]=firma; _lsSet('avisosOk',JSON.stringify(m)); try{ tpNubeCambio(); }catch(e){} }
+function _avisosOkLimpiar(){ _lsSet('avisosOk','{}'); try{ tpNubeCambio(); }catch(e){} }
+// Une las confirmaciones de otro dispositivo/copia con las locales (sin perder ninguna)
+function adoptarAvisosOk(remoto){ try{ if(!remoto||typeof remoto!=='object') return; const m=_avisosOkMapa(); let ch=false; Object.keys(remoto).forEach(k=>{ if(m[k]===undefined){ m[k]=remoto[k]; ch=true; } }); if(ch) _lsSet('avisosOk',JSON.stringify(m)); }catch(e){} }
+function revisarDiaBruto(e){
   const av=[];
   if(!e||!e.fecha) return av;
   const hoy=today();
@@ -1961,6 +1969,11 @@ function revisarDia(e){
   if(tot===0 && !hayImporte && !hayFichaje && e.fecha<hoy) av.push('Jornada vacía: 0 horas y sin importes');
   return av;
 }
+function revisarDia(e){
+  const m=revisarDiaBruto(e);
+  if(m.length && e && e.fecha && _avisoOk('d|'+e.fecha,m.join('|'))) return [];
+  return m;
+}
 function revisarDiaFecha(ds){
   const es=S.entries.filter(e=>e.fecha===ds);
   let r=[]; es.forEach(e=>{ r=r.concat(revisarDia(e)); });
@@ -1980,7 +1993,7 @@ function resumenCiclo(periodoKey){
     if(isHolidayES(ds)) return false;
     const tg=getDayTag(ds);
     if(tg==='vacaciones'||tg==='festivo'||tg==='asuntos') return false;
-    return !S.entries.some(e=>e.fecha===ds);
+    return !S.entries.some(e=>e.fecha===ds) && !_avisoOk('sf|'+ds,'sin');
   });
   const avisos=[];
   S.entries.filter(e=>e.fecha>=inicio&&e.fecha<=fin).sort((a,b)=>a.fecha.localeCompare(b.fecha)).forEach(e=>{
@@ -2079,9 +2092,11 @@ function renderModalRevisionCiclo(){
   const r=resumenCiclo(key);
   const cerrar=()=>{ S.modal=null; rerender(); };
   const ir=ds=>{ S.modal=null; calYear=+ds.slice(0,4); calMonth=+ds.slice(5,7)-1; selDate=ds; S.tab='calendario'; rerender(); };
-  const fila=(ds,txt)=>h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'.5rem',padding:'.45rem 0',borderBottom:'1px solid var(--brd)',fontSize:'.82rem'}},
-    h('div',{},h('b',{},_fCorta(ds)),h('span',{style:{color:'var(--ink2)',marginLeft:'.4rem'}},txt)),
-    h('button',{class:'btn btn-sm btn-gh',on:{click:()=>ir(ds)}},'Ir al día')
+  const fila=(ds,txt,clave,firma)=>h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'.5rem',padding:'.45rem 0',borderBottom:'1px solid var(--brd)',fontSize:'.82rem',flexWrap:'wrap'}},
+    h('div',{style:{flex:1,minWidth:'140px'}},h('b',{},_fCorta(ds)),h('span',{style:{color:'var(--ink2)',marginLeft:'.4rem'}},txt)),
+    h('div',{style:{display:'flex',gap:'.3rem'}},
+      h('button',{class:'btn btn-sm btn-gh',on:{click:()=>ir(ds)}},'Ir al día'),
+      h('button',{class:'btn btn-sm btn-g',title:'Confirmar que este día está bien así y no volver a avisar',on:{click:()=>{ _avisoConfirmar(clave,firma); rerender(); }}},'✅ Está bien'))
   );
   return h('div',{class:'modal-bg',style:{position:'fixed',inset:0,background:'rgba(0,0,0,.65)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:9999,padding:'1rem'},
     on:{click:ev=>{ if(ev.target===ev.currentTarget) cerrar(); }}},
@@ -2089,11 +2104,12 @@ function renderModalRevisionCiclo(){
       h('div',{style:{fontWeight:900,fontSize:'1.05rem',color:'var(--ink)',marginBottom:'.2rem'}},'🔎 Revisión del ciclo'),
       h('div',{style:{fontSize:'.78rem',color:'var(--ink2)',marginBottom:'.8rem'}},periodoLabel(key)+' · solo avisa, no cambia nada.'),
       r.sinFichar.length?h('div',{style:{fontWeight:800,fontSize:'.85rem',margin:'.4rem 0 .1rem'}},'📭 Días laborables sin jornada ('+r.sinFichar.length+')'):null,
-      ...r.sinFichar.map(ds=>fila(ds,'sin jornada')),
+      ...r.sinFichar.map(ds=>fila(ds,'sin jornada','sf|'+ds,'sin')),
       r.avisos.length?h('div',{style:{fontWeight:800,fontSize:'.85rem',margin:'.8rem 0 .1rem'}},'⚠️ Jornadas por revisar ('+r.avisos.length+')'):null,
-      ...r.avisos.map(a=>fila(a.fecha,a.msgs.join(' · '))),
+      ...r.avisos.map(a=>fila(a.fecha,a.msgs.join(' · '),'d|'+a.fecha,a.msgs.join('|'))),
       (!r.sinFichar.length&&!r.avisos.length)?h('div',{style:{padding:'1rem 0',textAlign:'center',color:'var(--ink2)'}},'✅ Todo en orden en este ciclo'):null,
       h('div',{style:{fontSize:'.72rem',color:'var(--ink3)',marginTop:'.8rem'}},'Los fines de semana, festivos y días marcados como vacaciones no cuentan como "sin jornada".'),
+      Object.keys(_avisosOkMapa()).length?h('button',{class:'btn btn-sm btn-gh',style:{width:'100%',marginTop:'.6rem'},on:{click:()=>{ if(confirm('¿Volver a avisar de los días que habías confirmado como correctos?')){ _avisosOkLimpiar(); rerender(); } }}},'↺ Volver a avisar de los días confirmados'):null,
       h('button',{class:'btn btn-gh',style:{width:'100%',marginTop:'.8rem'},on:{click:cerrar}},'Cerrar')
     )
   );
@@ -2217,7 +2233,7 @@ function renderNav(){
   const syncDot=syncStatus==='syncing'?'syncing':syncStatus==='err'?'err':'ok';
   return h('nav',{},
     h('div',{class:'nav-brand'},h('span',{},'Timer'),h('em',{},'Pro')),
-    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final101'),
+    h('div',{style:{fontSize:'.55rem',color:'var(--ink)',fontWeight:700,alignSelf:'flex-end',marginBottom:'.2rem'}},'build-20261206-final103'),
     tpNubeActiva()?h('div',{style:{alignSelf:'flex-end',marginBottom:'.2rem',cursor:'pointer',fontSize:'.6rem',fontWeight:700,lineHeight:1.2},on:{click:tpNubeAbrir}},h('div',{id:'tp-nube-estado',style:{color:_tpColor||'var(--ink)'}},_tpTexto||'⚡ Supabase'),h('div',{id:'tp-nube-pct',style:{color:tpColorPct()}},tpTextoPct()?'Almacén '+tpTextoPct():'')):null,
     h('div',{class:'nav-clock'},S.clock),
     !isOnline?h('div',{style:{background:'var(--red)',color:'#fff',fontSize:'.65rem',fontWeight:700,padding:'.15rem .5rem',borderRadius:'20px',flexShrink:0}},'Sin conexion'):null,
@@ -16638,7 +16654,7 @@ async function importJSON(file){
     const text=await file.text();
     const data=JSON.parse(text);
     if(!confirm('¿Importar datos? Se reemplazarán los actuales.'))return;
-    adoptarAtrasos(data.atrasos); adoptarPlantillas(data.plantillaEmp);
+    adoptarAtrasos(data.atrasos); adoptarPlantillas(data.plantillaEmp); adoptarAvisosOk(data.avisosOk);
     await Promise.all(Object.values(ST).filter(s=>s!=='snapshots').map(s=>dbClear(s)));
     for(const e of(data.entries||[]))await dbPut(ST.entries,e);
     for(const t of(data.tasks||[]))await dbPut(ST.tasks,t);
@@ -18140,6 +18156,7 @@ async function gdriveSaveData(data){
     precioHoraFestivaDefault: data.precioHoraFestivaDefault||0,
     tarifas: data.tarifas||{},
     atrasos: getAtrasosTodos(),
+    avisosOk: _avisosOkMapa(),
     plantillaEmp: getPlantillasTodas(),
     exportedAt: new Date().toISOString()
   });
@@ -18285,7 +18302,7 @@ async function tpLeeEstado(){
   pon('cfg:precios',{dieta:S.dietaDefault||0,normal:S.precioHoraNormalDefault||0,extra:S.precioHoraExtraDefault||0,nocturna:S.precioHoraNocturnaDefault||0,festiva:S.precioHoraFestivaDefault||0});
   pon('cfg:tarifas',getTarifas()||{});
   /* Plantilla de la empresa y atrasos: solo se publican si este aparato tiene datos, para que un aparato vacío no pise al que sí los tiene. */
-  try{ var _pl=getPlantillasTodas(); if(Object.keys(_pl).length)pon('cfg:plantillaEmp',_pl); var _at=getAtrasosTodos(); if(Object.keys(_at).length)pon('cfg:atrasos',_at); }catch(e){}
+  try{ var _pl=getPlantillasTodas(); if(Object.keys(_pl).length)pon('cfg:plantillaEmp',_pl); var _at=getAtrasosTodos(); if(Object.keys(_at).length)pon('cfg:atrasos',_at); if(_lsGet('avisosOk')!==null)pon('cfg:avisosOk',_avisosOkMapa()); }catch(e){}
   return f;
 }
 function tpTextoPct(){
@@ -18387,6 +18404,7 @@ async function tpAplica(filas){
         else if(cl==='tarifas'){saveTarifas(d||{});}
         else if(cl==='plantillaEmp'){ if(d&&typeof d==='object')localStorage.setItem('tp_plantilla_emp',JSON.stringify(d)); }
         else if(cl==='atrasos'){ if(d&&typeof d==='object')localStorage.setItem('tp_atrasos',JSON.stringify(d)); }
+        else if(cl==='avisosOk'){ if(d&&typeof d==='object')_lsSet('avisosOk',JSON.stringify(d)); }
         continue;
       }
       if(pre==='e'){
@@ -19087,6 +19105,7 @@ function buildSyncData(){
     // localStorage de este aparato y nunca viajaban con la sincronización.
     tarifas: getTarifas()||{},
     atrasos: getAtrasosTodos(),
+    avisosOk: _avisosOkMapa(),
     plantillaEmp: getPlantillasTodas(),
 
     activeWorkerId, activeCompanyId,
@@ -19205,7 +19224,7 @@ async function importDriveData(d, verifyMode){
       if(!tLocal.guardia && d.tarifas.guardia) tLocal.guardia=d.tarifas.guardia;
       saveTarifas(tLocal);
     }
-    adoptarAtrasos(d.atrasos); adoptarPlantillas(d.plantillaEmp);
+    adoptarAtrasos(d.atrasos); adoptarPlantillas(d.plantillaEmp); adoptarAvisosOk(d.avisosOk);
     await loadData();
     syncStatus='ok';
     lastSync=new Date().toLocaleTimeString('es-ES');
@@ -19297,7 +19316,7 @@ function _mergeCamposJornada(l,r){
   return out;
 }
 async function mergeDriveData(d){
-  adoptarAtrasos(d&&d.atrasos); adoptarPlantillas(d&&d.plantillaEmp);
+  adoptarAtrasos(d&&d.atrasos); adoptarPlantillas(d&&d.plantillaEmp); adoptarAvisosOk(d&&d.avisosOk);
   // Fusión de verdad, sin perder nada de ningún lado:
   // - Jornadas (entries): unión por fecha; si una fecha está en ambos lados,
   //   se completan los campos y fichajes de uno con los del otro (ver
